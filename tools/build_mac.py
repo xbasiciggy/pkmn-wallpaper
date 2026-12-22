@@ -3,7 +3,7 @@
 Usage: python3 tools/build_mac.py          (needs macOS 13+ and the Xcode command line tools)"""
 import os, shutil, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NAME, BUNDLE_ID, VERSION = 'PKMN Wallpaper', 'com.pkmnwallpaper.app', '1.0.0'
+NAME, BUNDLE_ID, VERSION = 'PKMN Wallpaper', 'com.pkmnwallpaper.app', '1.0.1'
 app = os.path.join(root, 'build', NAME + '.app')
 shutil.rmtree(os.path.join(root, 'build'), ignore_errors=True)
 os.makedirs(app + '/Contents/MacOS'); os.makedirs(app + '/Contents/Resources')
