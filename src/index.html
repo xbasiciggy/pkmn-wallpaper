@@ -1156,6 +1156,7 @@ function frame(now) {
     }
     if (f.id[0] === "9" || (f.shiny && s === sheets[shinyId(f.id)])) sparkle(f.x, y + h / 2, w, h, t, f.ph);
   }
+  if (window.Riders) { Riders.update(t); if (land()) props.push({y: trailY(W / 2) + 6, draw: function () { Riders.draw(t); }}); }
   // On the sand, whoever stands further down the screen is in front, plants included.
   if (walkBand()) { var path = walkBand(); fish.forEach(function (f) { if (f.walks) f.y = Math.max(path[0], Math.min(path[1], f.y)); }); }
   var deep = function (f) { return wreck() && !f.walks && f !== visit && !f.hooked && !f.busy && f.z < .35; };
@@ -1165,6 +1166,7 @@ function frame(now) {
   light(t);
   fish.filter(function (f) { return !f.walks && !deep(f); }).concat(schools, wishiParts(t), visit ? [visit] : [], spark ? [spark] : [])
     .sort(function (a, b) { return a.z - b.z; }).forEach(drawFish);
+  if (window.Riders && !land()) Riders.draw(t);
   drawMove(t);
   drawFood();
   Items.draw(t);
@@ -1178,3 +1180,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 </script>
 <script src="fishing.js"></script>
+<script src="riders.js"></script>
