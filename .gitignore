@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+node_modules/
+build/
+dist/
+# Pokémon sprite sheets belong to their artists and to Nintendo / Game Freak / The Pokémon Company.
+# They are built into the downloadable releases but are never committed here.
+sprite-data/*
+!sprite-data/README.md

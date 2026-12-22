@@ -1,0 +1,1180 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}</style>
+<canvas id="c"></canvas>
+<script src="sprites.js"></script>
+<script src="extra-sprites.js"></script>
+<script src="fishing-data.js"></script>
+<script src="route-data.js"></script>
+<script src="lavender-data.js"></script>
+<script src="lavender.js"></script>
+<script src="village-data.js"></script>
+<script src="village.js"></script>
+<script src="sleigh.js"></script>
+<script src="wreck.js"></script>
+<script src="flyers.js"></script>
+<script src="items.js"></script>
+<script src="tricks.js"></script>
+<script>
+var c = document.getElementById("c"), g = c.getContext("2d"), H = 480, W = 800;
+var water = "reef", showClock = true, count = 30, stopped = false, fish = [], bubbles = [];
+// Drawn at the display's own resolution, with every art pixel a whole number of screen pixels so nothing blurs.
+var S = 1;
+function size() {
+  var dpr = devicePixelRatio || 1;
+  c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr);
+  S = Math.max(1, Math.round(c.height / 480)); H = c.height / S; W = c.width / S; fish = [];
+}
+addEventListener("resize", size); size();
+
+var art = {}, sheets = {};
+var XART = {"xgift0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAiCAYAAAA3WXuFAAABo0lEQVR42u2YMU7DQBBFcwCQUlGkAJQGiQPQ5QJ06TkDNWfIEdLmNJEouUYUbmA0Kw36/vrj9XrXQUKx9AuL8cxj54/Xm8Xiel2vC1yr5WOnVBtbBXL8WPXExUpiq2AsYfe97+tzk8TFxsY2g9m93iR5EdPp8JRiGUTFToYagkEZjAljVZyDe2w1kCpiUuaNYtsAwXJji1zYqt/7ILYKKILi5A7Uu28N40t/3r4kWRKV3AGG7hnG8hWZGkFY+H7xwspDKjbKVwTU7d6SOFG0Aix+zvMd7h6SioE4Ua5w9HcGqQZKUGZUmCa1Agzm8dY2hikCer+910CuoJW8oriXMYzVKDK2PYBg/C5SHsPW8OaKIEUwCIUJFFBkVgXkeSbBIJCLN0puE7fEQfy5JkBcCAvkgHAPQ5jRZo6Avp7XSdwG9hh7hIGKpysHZPLXvzIpy2HUhDUFcqkxRg2N/CxA2EoEUlM2+f0zZOoIiMEioOopU6OPnyFjgZqMvPo24v86B8RT1vRsxqcQ9EXkJf7mnv0Em5uy2UFyYH8GkjvH/8sfNn4APRlljZ5QMUIAAAAASUVORK5CYII=", "xgift1": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAiCAYAAAA3WXuFAAABnUlEQVR42u2YPUoFQRCE3xEMjARBYw/hCbyCFzDwCN5EBcHcY5iZaWSugWCqgdIDBWVRvbOzM6sgb6CC5fV2f2+6e352s9mO7fiFsbdz8OXUa9sFcnX38EMarMW2CyYc6nh5/yzSYHNth8GcX9wUIUjo/vG12OpwtouhpmBYARNiW2cHcNh2A7kgIVe8me0QIJ5uThHEqcJzZtsFlEGpcwDx83AYTP3J9VtROHHOATD1rDDhr6moGUTF6wsCuxpytpm/JqDb548idZTNgErfg7/948uiZiB1VAuc/a4g3UChKFLuJjcDCoYRaVOYJqDdw1MLBGWp1BnlvUxhIkZTYccLDKZrkasxTo1urgzSBMNQ7MABZcXqgOBnEQwDQbpRapo0JQDBe0OANBAHqAHxHsYws4s5Azo6eyrSNGiNaY0oUHN31YBCWP5dkaoA4zpsKBDk2pg11fKrAHEqGch12eL1Z6qoMyAFy4C6u8y1Ph9D5gINaXl3NtJ/XQPSLht6N9NbCNdFVkt65l79BlvrstVBamB/BlK7x//LDxvfkyNjwrJ9vlgAAAAASUVORK5CYII=", "xgift2": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAiCAYAAAA3WXuFAAABWklEQVR42u2Wva0CQQyEyRESJAQEgAhfzktoAQlBiKiAgCqIKIGUFijhlUAdUMKhQZrTYO2tnsCGZC1NcOu79Xdj30+rVaJEiRIlSsTGoDuuqFfyISCn/qjSYyubD4FBkeqwqXVb/j6E9cXfOpt3heJdstCuM6yVckfzALr8THydUndQwAIRlIU1jzXI1SXeHVvAuyYAYXiseV13AcImmA/OiC2GfO6Y7uD6t4EIc77uayhu/N+njNdgj952/h6Ubqhg1gHmU+sEoVyBILSMM2NzCoZz4JLChAFRtpV0BCCUO1B7Nn0oBaQQ2poUEPdxGWwFSwFB6oICKYjre4jF9A2cA+J5bs40AWlBbaW2xsKEAKHo6Lh6aonOhkqBXIa5CQgbA4pvX3XNAlngMCA6BCg6poVtS0OA9GmzLQOUBdOWhf856rcq17KP/MI2OWZn5aMguf/sr4JExh1HZ7U15s7eZgAAAABJRU5ErkJggg==", "xgift3": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAiCAYAAAA3WXuFAAABpUlEQVR42u2YMU7DQBBFcwCK1KnS5Qah4gI03IFcImdIlzYtDUfgADRIHIKGEomGOmhWmej764/X610TCcXSLyzGM4+dP15vZrPrdb3+4FrMl0el2tgqkLftoiMuVhJbBWMJj9+Hrt7vkrjY0NhmMLv7myQvYvp6WqVYBlGxo6H6YFAGY8JYFefgHlsNpIqYlHmj2DZAsNzYIhe26nwfxFYBRVCc3IE6961hfOlfHj+SLIlK7gB99wxj+YpMjSAsfL94YeUhFRvlKwL6fP5J4kTRCrD4Oc+3WR6SioE4Ua5w9HcGqQYyJaPCNKkVYDCPt7YxTBHQ7fxBA50UtZJXFPcyhrEaRca2BxCM30XKY9ga3lwRpAgGoTCBAorMqoA8zygYBHLxRslt4pY4iD/XBIgLYYEcEO5hCDPYzBHQfv2axG1gj7FHGKh4unJAJn/9K5OyHEZNWFMglxpjVN/ITwKErUQgNWWj3z99po6AGCwCqp4yNfr4GTIUqMnIq28j/q9zQDxlTc9mfApBX0Re4m/uyU+wuSmbHCQHdjGQ3Dn+X/6w8QvZ8bv2Cg6OLAAAAABJRU5ErkJggg==", "xgift4": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAiCAYAAAA3WXuFAAABo0lEQVR42u2YMUoEQRBFNxdBEwMDVwzNNfEKgmgonsDAUxh5BFOv4BE8gufQI6xUw4e/n1/T09u9CrIDPxisqXp2/Zqe3sVid+2uX7iOD05XTr2xXSCHj9dr0mItsV0wkfD963lNNx/3RVpsbuwwmL2riyIUCS1f70qsgrjYjaGmYFgBE+JYFwdwxHYDuSIhZ94sdggQLze3COJW4T6L7QLKoDQ5gPh+OAyW/vv2siiSuOQAmLpXmMjXZGoGUfH7BYWdh1xslq8JaPXyUKSJshVQ6XPI93a0LGoG0kS1wtnfFaQbKBQm5WlyK6BgiI+2KUwT0NP+iQWCslbqivJepjBRo8nY8QCD6bvIeYxbo5srgzTBMBQncECZWR0Q8mwEw0CQbpTaJm0JQPDcECAtxAVqQLyHMcxsM2dAn+dnRdoG9Zh6RIGap6sGFMLr35lUBRg3YUOBIDfGrKmR3woQt5KB3JRt/P6ZMnUGpGAZUPeUudHnz5C5QENG3n0b6X9dA9IpG3o201MI+yLzkn5zb/0EW5uyrYPUwP4MpHaO/5c/bPwAxGbT98d8VEoAAAAASUVORK5CYII=", "xbulbs": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAWCAYAAAALmlj4AAACWElEQVR42u3azytEURjG8Ul+pNFMDZEikYWdnZiSBWvWZGGhMBZKs9IsNLERTba2NpZ2tmRlp/wHdjYSf8DRPc1758x7z3vOc3ZjnFPfusljaj6pO7fJ5Swnnx9RvBx44rbDt8kvqq8b3fdTWfdyNQH9gbjt/G18syJw3P55YHOUdLFVgl84bjt7G9+sbt7qf/3qftrn/JzueWxC1QruOzW9/Tlp9Tat+7orqPtKr3/7WGl1Pat73xtSt+U+77bxodJmHj51k0evqrTQ8G4vV5bS6uOjusOholobyPu356utqiXd2faA2in3+LcH5VYbw7raYr/anPJv108v00q7dV1x+VgNTq7LW47LgV3IGVwG7ELO4DJgFzLH5cAuZI7LgV3IGVwG7ELO4DJgFzLH5cAichsuHQGYI7fh0hGAOXIbLh0BmCObuHQkYI5sw5WAObIVVwDmyFZcAZgj23Al4AxyBP4HwISZHLqGgZuY+tA1CtzE1IeuQWDCTA5do8CEacsL3MS05QVuYtryAROmLRjYFgxsCQa2hALbisAROAJH4C4B9iFDH5MAYHELAEtbBFjaIsDiRx0AWNwCwNIWAbZ+Fk5+SJBSLmCClHIBE6SUC5ggpVzABCnlAiZIKRcwQUq5gAlSyvuwIxQXQUaeZIXiIsjIk6xQXAQZeZIViosgO3Ej8D8ATl+8kA19CE43U2bolm6mzNAt3UyZoVu6mTJDt3QzZYZu6WbKDN3SzZRZ0Lc6QnEl5NBtKK6EHLoNxZWQQ7ehuBJyyDbznZ9c4Inbzt/G0yXnF7CIG86K4tuUAAAAAElFTkSuQmCC", "xleaf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAAMCAYAAACA0IaCAAAAZUlEQVR42mNgIAC4uUX+wzADqQBZMwjbX3CAY3Q5goaANG372gXHyIahY6yGoruAWMOQDcVqEDmGwQ3EZhg5GG6Y7Cw9FMwfJUMyxmkYORgl3KhiEHrSINUQotIbNsOJTrTUyE4A40o8TkeF/PoAAAAASUVORK5CYII=", "xtree0": "data:image/png;base64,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", "xtree1": "data:image/png;base64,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", "xtree2": "data:image/png;base64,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", "xhat": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAYCAYAAADpnJ2CAAABJklEQVR42uWULQ7CQBCFqzE4BBJJsBhOQDgE58Dj4RCcAksw3AGFgQPgC6/Ja4bpzP4VFJO8zLbb7LevuzNV9XexGIxqTz+ByXgsV/VpOm+0Hk6+C9YwxPX+/IDuxrNGvaEeLAYtAnswqePl1oEyZ0M1UDojjEDLabZbCbScQfvDuQPUTrPc4kPPGWD1dtMCsbD3e4ugHkxCpUsPmgTGRykwOqX0mUKs26xOA5AUoQTHfm8ytL1MhkN5lgRYsCKn0pnnUJ9nMdRzyDPUZxmCRaGtO4TILJ1mE+8AgKWEscwIgJjxLgiUdambgvc+JNx85GD36bu4pWgT8BYLZcqazwJ6Ow9BtYIdJ7bzkNCprBxtc+w6vGWy/clnOcbi1lxSLXrjkjnEC9DaX+okBnnMAAAAAElFTkSuQmCC"};
+for (var n in XART) DATA.art[n] = XART[n];
+for (var n in DATA.art) { art[n] = new Image(); art[n].src = DATA.art[n]; }
+function body(img, w, h, frames, row) {
+  var k = document.createElement("canvas"); k.width = w * frames; k.height = h;
+  var x = k.getContext("2d", {willReadFrequently: true}); x.drawImage(img, 0, row * h, w * frames, h, 0, 0, w * frames, h);
+  var d = x.getImageData(0, 0, w * frames, h).data, l = w, r = -1, t = h, b = -1;
+  for (var py = 0; py < h; py++) for (var px = 0; px < w * frames; px++) if (d[(py * w * frames + px) * 4 + 3] > 20) {
+    var q = px % w; if (q < l) l = q; if (q > r) r = q; if (py < t) t = py; if (py > b) b = py;
+  }
+  return r < 0 ? {x: 0, y: 0, w: w, h: h} : {x: l, y: t, w: r - l + 1, h: b - t + 1};
+}
+function sheet(id) {
+  if (sheets[id]) return sheets[id];
+  var d = DATA.sheets[id]; if (!d) return null;
+  var s = sheets[id] = {img: new Image(), fw: d.w, fh: d.h};
+  s.img.onload = function () {
+    s.n = Math.floor(s.img.width / d.w);
+    s.rows = Math.floor(s.img.height / d.h); s.body = {}; s.head = {};
+    (s.rows >= 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [2, 6]).forEach(function (r) { s.body[r] = body(s.img, d.w, d.h, s.n, r); s.head[r] = heads(s.img, d.w, d.h, s.n, r, s.body[r]); });
+    s.side = Math.max(s.body[2].w, s.body[2].h);
+  };
+  s.img.src = d.png; return s;
+}
+
+// Where a hat goes: the first row, from the top of the front of the body, that is wide enough to be a head.
+function heads(img, w, h, frames, row, b) {
+  var k = document.createElement("canvas"); k.width = w * frames; k.height = h;
+  var x = k.getContext("2d", {willReadFrequently: true}); x.drawImage(img, 0, row * h, w * frames, h, 0, 0, w * frames, h);
+  var d = x.getImageData(0, 0, w * frames, h).data, found = [];
+  var from = row >= 1 && row <= 3 ? b.x + Math.floor(b.w * .38) : b.x, to = row >= 5 ? b.x + Math.ceil(b.w * .62) : b.x + b.w;
+  function run(f, py) {
+    var best = [0, 0], a = -1;
+    for (var px = from; px <= to; px++) {
+      var on = px < to && d[(py * w * frames + f * w + px) * 4 + 3] > 100;
+      if (on && a < 0) a = px;
+      if (!on && a >= 0) { if (px - a > best[1]) best = [a, px - a]; a = -1; }
+    }
+    return best;
+  }
+  var need = Math.max(4, Math.round(b.w * .2));
+  for (var f = 0; f < frames; f++) {
+    var hit = null;
+    for (var py = b.y; py < b.y + b.h; py++) { var r = run(f, py); if (r[1] >= need) { var lo = run(f, Math.min(b.y + b.h - 1, py + 3)); hit = {x: r[0] + r[1] / 2 - b.x, y: py - b.y, w: Math.max(r[1], lo[1])}; break; } }
+    found.push(hit || {x: b.w / 2, y: 0, w: b.w * .5});
+  }
+  function mid(key) { var v = found.map(function (p) { return p[key]; }).sort(function (a, b) { return a - b; }); return v[v.length >> 1]; }
+  var mx = mid("x"), my = mid("y"), mw = Math.max(9, Math.min(22, mid("w") * 1.05));
+  return found.map(function (p) { return {x: mx + Math.max(-1.5, Math.min(1.5, p.x - mx)), y: my + Math.max(-2, Math.min(2, p.y - my)), w: mw}; });
+}
+function hat(hx, hy, brim, k, left, z) {
+  var i = art.xhat; if (!i.width) return;
+  var u = brim * k / 22, w = i.width * u, h = i.height * u;
+  g.save(); g.translate(Math.round(hx * S) / S, Math.round(hy * S) / S); if (left) g.scale(-1, 1);
+  g.filter = "brightness(" + (.7 + .3 * z).toFixed(2) + ")";
+  g.drawImage(i, -17 * u, -17.5 * u, w, h); g.restore();
+}
+var BULBS = ["#ff4a4a", "#3ddc6a", "#ffd83d", "#4db2ff", "#ff7ad9"];
+function xmasBack(t) {
+  var i = art["xtree" + Math.floor(t * 1.6) % 3];
+  if (i && i.width) g.drawImage(i, Math.round(W * .78), Math.round(H * .755) - i.height);
+  var base = Math.round(H * .755);
+  [[.08, 4], [.27, -2], null, [.63, 0], [.93, 5]].forEach(function (p, n) {
+    var b = art["xgift" + n]; if (p && b && b.width) g.drawImage(b, Math.round(W * p[0]), base + p[1] - b.height);
+  });
+}
+var FLAKES = [["010", "111", "010"], ["10101", "01110", "11011", "01110", "10101"], ["0001000", "0101010", "0011100", "1110111", "0011100", "0101010", "0001000"]];
+function xmasSky(t) {
+  var u = 2, span = 150;
+  function wire(x) { var q = (x % span) / span; return 6 + 4 * q * (1 - q) * 20; }
+  g.fillStyle = "#14321f";
+  for (var x = 0; x < W; x += u) g.fillRect(x, Math.round(wire(x)), u, u);
+  var bulbs = art.xbulbs;
+  if (bulbs.width) for (var i = 0, bx = 14; bx < W; bx += 30, i++) {
+    var y = Math.round(wire(bx)), on = (Math.floor(t * 1.6) + i) % 3 !== 0, n = i % 4;
+    if (on) { g.save(); g.globalAlpha = .13; orb(bx, y + 14, 17, ["#ff4a3a", "#ffe14d", "#ff9124", "#39c6ff"][n]); g.restore(); }
+    g.drawImage(bulbs, ((on ? 0 : 4) + n) * 15, 0, 15, 22, bx - 7, y, 15, 22);
+  }
+  for (i = 0; i < 90; i++) {
+    var v = 12 + noise(i + 3) * 26, fy = (noise(i + 7) * H + t * v) % H, fx = noise(i + 1) * W + Math.sin(t * .7 + i) * 9;
+    var fl = FLAKES[i % 7 === 0 ? 2 : i % 3 === 0 ? 1 : 0];
+    g.fillStyle = "rgba(255,255,255," + (.55 + noise(i + 5) * .45) + ")";
+    fl.forEach(function (row, fj) { for (var k = 0; k < row.length; k++) if (row[k] === "1") g.fillRect(Math.round(fx) + k, Math.round(fy) + fj, 1, 1); });
+  }
+}
+
+// Non-water Pokémon that fit in anyway: some live in every tank, some only in one or two.
+var EVERYWHERE = {swim: ["0129", "MkarpF", "0602", "0603", "0604", "0691", "Mtat1", "Mtat2", "Mbas1", "Mbas2"], walk: ["0618", "0088", "0089", "Mshe", "Mgas", "Mgslp", "Mgsbr", "Mgskg", "Mwoo", "Mgri", "Mmuk"]};
+var LOCALS = {
+  wreck: {swim: ["0781", "0593", "0367", "0369"], walk: []},
+  arctic: {swim: ["0362"], walk: ["0712", "0713", "0361"]},
+  xmas: {swim: ["0362"], walk: ["0361"]},
+  kelp: {swim: [], walk: ["0704", "0705"]},
+  deep: {swim: ["Mqwi"], walk: []}
+};
+function route() { return water === "route"; }
+function lav() { return water === "lavender"; }
+function vil() { return water === "village"; }
+// Scenes on dry ground: no bubbles or fishing, and walkers pose and battle on the floor.
+function land() { return route() || lav() || vil(); }
+function landSet() { return lav() ? LAV : vil() ? VIL : ROUTE; }
+// How long a Pokémon's longest side is drawn. Route has people to compare against, so big ones get to be properly big.
+function span(id) { var m = DATA.meters[id]; return land() ? 29 * Math.pow(m, .62) : 26 * Math.sqrt(m); }
+function pick(walks) {
+  var kind = walks ? "walk" : "swim", used = fish.map(function (f) { return f.id; });
+  if (land()) {
+    var rp = landSet()[walks ? "walk" : "fly"], rf = rp.filter(function (id) { return used.indexOf(id) < 0; });
+    if (!rf.length) rf = rp;
+    return rf[Math.floor(Math.random() * rf.length)];
+  }
+  if (!walks && used.indexOf("Mpal") < 0 && used.indexOf("MpalH") < 0 && Math.random() < .06) return "Mpal";
+  if (walks && used.indexOf("M080") < 0 && Math.random() < .015) return "M080";
+  var pool = (walks ? DATA.walkers : DATA[dark() ? "deep" : "reef"]).concat(EVERYWHERE[kind]);
+  var local = ((LOCALS[water] || {})[kind] || []).filter(function (id) { return used.indexOf(id) < 0; });
+  if (local.length && Math.random() < .35) return local[Math.floor(Math.random() * local.length)];
+  var free = pool.filter(function (id) { return used.indexOf(id) < 0; });
+  if (!free.length) free = pool;
+  return free[Math.floor(Math.random() * free.length)];
+}
+function spawn(f, entering) {
+  var dir = Math.random() < .5 ? -1 : 1;
+  f.z = Math.random();
+  f.v = dir * (f.walks ? 5 + Math.random() * 6 : 14 + Math.random() * 24);
+  f.x = entering ? (dir > 0 ? -90 : W + 90) : Math.random() * W;
+  f.y = f.walks ? H * .78 + f.z * H * .18 : H * .12 + Math.random() * H * .55;
+  if (f.walks && walkBand()) { var pb = walkBand(); f.y = pb[0] + f.z * (pb[1] - pb[0]); }
+  f.tz = f.face = undefined; f.vz = 0;
+  f.ph = Math.random() * 6; f.shiny = Math.random() < .16; f.hat = Math.random() < .4;
+}
+// Life in the tank: schools, a rare visitor, and little scenes between Pokémon.
+var schools = [], visit = null, nextVisit = 50, act = null, nextAct = 12, visits = 0;
+function makeSchools() {
+  schools = [];
+  var kinds = vil() ? ["0582"] : lav() ? ["0041"] : route() ? [Math.random() < .5 ? "0742" : "0396"] : water === "deep" ? ["0170", "0885"] : dark() ? ["0170", "0223"] : ["0370", "0456"];
+  kinds.forEach(function (id, n) {
+    var lead = {x: W * (.25 + n * .5), y: H * (.35 + n * .2), tx: W * Math.random(), ty: H * .4, v: 1};
+    for (var k = 0; k < 7; k++) schools.push({id: id, lead: lead, k: k, school: true, z: .45 + Math.random() * .3, x: lead.x, y: lead.y, vx: 0, vy: 0, v: 1, ph: Math.random() * 6,
+      // On Route each bird flies its own way: own size, own spot in the flock, own speed of drifting around it.
+      loose: land() && {a: Math.random() * 6.28, r: 30 + Math.random() * 150, w: .25 + Math.random() * .7, pull: .8 + Math.random() * 1.5, size: .7 + Math.random() * .65}});
+  });
+}
+function legend() {
+  // Every other visitor is a Mega (or Primal Kyogre).
+  var legends = ["0382", "0149", "0249", "9130"], megas = ["M978", "M319", "M604", "M691", "M362", "M382"];
+  var ids = land() ? landSet().rare : visits % 2 ? megas : legends, right = Math.random() < .5;
+  visit = {id: ids[Math.floor(land() ? visits : visits / 2) % ids.length], v: right ? 1 : -1, x: right ? -260 : W + 260, y0: H * .42, q: 0, z: .1, ph: 0};
+  visits++;
+}
+function find(ok) { var l = fish.filter(function (f) { return !f.busy && !f.mine && ok(f); }); return l[Math.floor(Math.random() * l.length)]; }
+function cast(walks, id) {
+  var f = find(function (f) { return f.walks === walks && f.id === id; }) || find(function (f) { return f.walks === walks; });
+  if (f) { f.id = id; f.shiny = false; f.x = W * (.25 + Math.random() * .5); }
+  return f;
+}
+var acts = 0, nextBattle = 75, battles = 0;
+// A battle: they line up, trade five hits, and the loser swims off.
+var IN = 1.5, TURN = 1.7, ROUNDS = 5;
+var MOVES = ["Bubble", "Bubble Beam", "Water Gun", "Hydro Pump", "Aqua Jet", "Whirlpool", "Surf", "Brine", "Octazooka", "Scald", "Aqua Cutter"];
+function battle(t) {
+  // On Route, two battles in three are between Pokémon on the ground.
+  var ground = land() && battles++ % 3 !== 2;
+  function ok(f) { return f.walks === ground && DATA.meters[f.id] < 3 && f.id !== "0025" && (!ground || (f.x > 0 && f.x < W)); }
+  var a = find(function (f) { return f.id === "Mpal"; }) || find(ok); if (!a) return; a.busy = true;
+  var b = find(ok); if (!b) { a.busy = false; return; }
+  b.busy = true;
+  act = {kind: "battle", a: a, b: b, t0: t, until: t + IN + TURN * ROUNDS + 3, x: W * (.28 + Math.random() * .44), y: ground ? H * (.86 + Math.random() * .07) : H * (.4 + Math.random() * .22), ground: ground};
+  if (ground) a.pose = b.pose = null;
+  nextBattle = t + (land() ? 40 + Math.random() * 60 : 120 + Math.random() * 150);
+  act.moves = movesFor(a, b);
+}
+var ROUTE_MOVES = ["Razor Leaf", "Gust", "Leafage", "String Shot", "Air Cutter", "Magical Leaf", "Silver Wind"];
+var GROUND_MOVES = ["Tackle", "Quick Attack", "Headbutt", "Razor Leaf", "Leafage", "Magical Leaf", "String Shot"];
+var LAV_MOVES = ["Shadow Ball", "Night Shade", "Hex", "Confuse Ray", "Will O Wisp", "Ominous Wind"];
+var LAV_GROUND = ["Lick", "Astonish", "Shadow Sneak", "Shadow Ball", "Hex", "Night Shade"];
+var LOOKS = {"Shadow Ball": ["#4b2a86", "#b48cff"], "Night Shade": ["#2b1b4d", "#7d5bc0"], "Hex": ["#a02e8f", "#ffa6f0"], "Confuse Ray": ["#e0a526", "#fff3a0"], "Will O Wisp": ["#3f7fe0", "#bfe4ff"], "Ominous Wind": ["#8d7fb0", "#efe8ff"], "Lick": ["#e0608f", "#ffc4da"], "Astonish": ["#7443c9", "#e5d2ff"], "Shadow Sneak": ["#1c102f", "#6f52a5"], "Tackle": ["#d9a441", "#fff3b0"], "Quick Attack": ["#7fb4d8", "#ffffff"], "Headbutt": ["#d9534f", "#ffd0c0"], "Razor Leaf": ["#2f8053", "#88c773"], "Leafage": ["#6d9136", "#c4d977"], "Magical Leaf": ["#cf4f86", "#ffc0d4"], "Gust": ["#9fc6d8", "#ffffff"], "Air Cutter": ["#7fb4d8", "#eafaff"], "String Shot": ["#c9c4bd", "#ffffff"], "Silver Wind": ["#a866d8", "#f0ddff"]};
+// Every Pokémon battles with moves of its own type or types. Keys are dex numbers, letters are types.
+var TYPES = {"0007":"W","0008":"W","0009":"W","0054":"W","0055":"W","0060":"W","0061":"W","0086":"W","0090":"W","0098":"W","0099":"W","0116":"W","0117":"W","0118":"W","0120":"W","0134":"W","0158":"W","0159":"W","0160":"W","0183":"W","0186":"W","0211":"W","0223":"W","0224":"W","0258":"W","0318":"W","0339":"W","0349":"W","0350":"W","0367":"W","0368":"W","0369":"W","0370":"W","0382":"W","0393":"W","0418":"W","0419":"W","0422":"W","0456":"W","0457":"W","0489":"W","0501":"W","0550":"W","0656":"W","0657":"W","0728":"W","0729":"W","0747":"W","0767":"W","0768":"W","0816":"W","0833":"W","0834":"W","0912":"W","0976":"W","0129":"W","0245":"W","0351":"W","0420":"W","0062":"WF","0073":"WP","0079":"WY","0080":"WY","0121":"WY","0199":"WY","0779":"WY","0087":"WI","0091":"WI","0131":"WI","0130":"WV","0226":"WV","0278":"WV","0845":"WV","0184":"WQ","0730":"WQ","0194":"WD","0259":"WD","0340":"WD","0423":"WD","0980":"WD","0270":"WG","0271":"WG","0272":"WG","0319":"WA","0341":"WA","0342":"WA","0658":"WA","0222":"WK","0170":"WE","0171":"WE","0230":"WX","0395":"WS","0593":"WH","0594":"WH","0751":"WB","0088":"P","0089":"P","0023":"P","0024":"P","0691":"PX","0748":"PW","0041":"PV","0042":"PV","0092":"HP","0093":"HP","0094":"HP","0025":"E","0172":"E","0417":"E","0602":"E","0603":"E","0604":"E","0104":"D","0105":"D","0328":"D","0343":"D","0749":"D","0344":"DY","0220":"DI","0221":"DI","0769":"DH","0770":"DH","0149":"XV","0333":"XV","0334":"XV","0384":"XV","0147":"X","0148":"X","0704":"X","0705":"X","0885":"X","0978":"XW","0646":"XI","0996":"XI","0997":"XI","0998":"XI","0380":"XY","0381":"XY","0185":"K","0698":"KI","0699":"KI","0688":"KW","0689":"KW","0871":"FW","0640":"F","0960":"DW","0961":"DW","0052":"N","0133":"N","0216":"N","0217":"N","0132":"N","0506":"N","0819":"N","0928":"GN","0016":"NV","0017":"NV","0018":"NV","0021":"NV","0022":"NV","0163":"NV","0164":"NV","0276":"NV","0277":"NV","0396":"NV","0397":"NV","0661":"RV","0585":"NG","0586":"NG","0234":"NY","0439":"N","0701":"FV","0043":"G","0069":"G","0102":"G","0152":"G","0191":"G","0273":"G","0331":"G","0387":"G","0406":"G","0470":"G","0492":"G","0495":"G","0540":"G","0546":"G","0548":"G","0708":"GH","0753":"G","0761":"G","0723":"G","0001":"GP","0003":"GP","0251":"GY","0187":"GV","0459":"GI","0460":"GI","0286":"GF","0709":"GH","0284":"BV","0046":"BG","0412":"BG","0013":"BP","0014":"BP","0015":"BP","0048":"BP","0165":"BP","0166":"BP","0167":"BP","0269":"BP","0742":"BQ","0012":"BV","0123":"BV","0193":"BV","0267":"BV","0415":"BV","0666":"BV","0010":"B","0011":"B","0127":"B","0265":"B","0401":"B","0664":"B","0736":"BE","0214":"BF","0204":"BS","0285":"FG","0250":"RV","0249":"YV","0063":"Y","0064":"Y","0065":"Y","0096":"Y","0097":"Y","0150":"Y","0151":"Y","0196":"Y","0202":"Y","0281":"Y","0325":"Y","0358":"Y","0517":"Y","0518":"Y","0561":"Y","0574":"Y","0575":"Y","0577":"Y","0578":"Y","0605":"Y","0856":"Y","0385":"YS","0280":"YQ","0282":"YQ","0337":"YK","0338":"YK","0488":"Y","0197":"A","0198":"A","0215":"A","0228":"A","0302":"HA","0359":"A","0491":"A","0570":"A","0562":"H","0229":"AR","0430":"AV","0821":"AV","0442":"AH","0461":"AI","0200":"H","0292":"H","0353":"H","0354":"H","0355":"H","0356":"H","0425":"HV","0710":"HG","0711":"HG","0802":"H","0854":"H","0971":"H","0426":"HV","0429":"HV","0479":"HE","0487":"HX","0607":"HR","0608":"HR","0609":"HR","0778":"HQ","0679":"SH","0437":"SY","0175":"Q","0590":"GP","0176":"QV","0468":"QV","0716":"Q","0740":"IF","0792":"YX","0225":"IV","0361":"I","0362":"I","0363":"IW","0364":"IW","0365":"IW","0378":"I","0471":"I","0582":"I","0583":"I","0584":"I","0613":"I","0614":"I","0615":"I","0712":"I","0713":"I","0872":"IB","0873":"I","0875":"I","0974":"I","0144":"IV","0478":"IH","0473":"ID","0238":"IY","0100":"E","0101":"E","0921":"E","Mpika":"E","MkarpF":"W","Mtat1":"XW","Mtat2":"XW","Mbas1":"W","Mbas2":"W","Mshe":"W","Mgas":"WD","Mgslp":"Y","Mgsbr":"PY","Mgskg":"PY","Mwoo":"PD","Mgri":"PA","Mmuk":"PA","Mqwi":"AP","Mpal":"W","Mwis":"W","M080":"WY","M319":"WA","M362":"I","M382":"W","M604":"E","M691":"PX","M978":"XW"};
+Object.assign(TYPES, {"0252":"G","0677":"Y","0686":"AY","0687":"AY","0781":"HG","0394":"W","0234":"N","0661":"NV","0351":"N","0420":"G"});
+var TYPE_MOVES = {
+  N: ["Tackle", "Quick Attack", "Headbutt", "Swift"], W: ["Water Gun", "Bubble Beam", "Aqua Jet", "Hydro Pump", "Bubble"],
+  R: ["Ember", "Flamethrower"], G: ["Razor Leaf", "Magical Leaf", "Leafage"], E: ["Thunder Shock", "Charge Beam"],
+  I: ["Ice Beam", "Icy Wind", "Powder Snow"], F: ["Aura Sphere", "Vacuum Wave"], P: ["Sludge", "Acid"], D: ["Mud Shot", "Earth Power"],
+  V: ["Gust", "Air Cutter"], Y: ["Confusion", "Psybeam"], B: ["String Shot", "Silver Wind"], K: ["Rock Throw", "Power Gem"],
+  H: ["Shadow Ball", "Night Shade", "Hex", "Lick"], X: ["Dragon Breath", "Dragon Pulse"], A: ["Dark Pulse", "Snarl"],
+  S: ["Flash Cannon", "Mirror Shot"], Q: ["Fairy Wind", "Dazzling Gleam"]
+};
+function movesFor(a, b) {
+  var out = [];
+  for (var i = 0; i < ROUNDS; i++) {
+    var id = (i % 2 ? b : a).id; if (id[0] === "9") id = "0" + id.slice(1);
+    var pool = []; (TYPES[id] || "N").split("").forEach(function (c) { pool = pool.concat(TYPE_MOVES[c] || []); });
+    var fresh = pool.filter(function (x) { return out.indexOf(x) < 0; }); if (fresh.length) pool = fresh;
+    out.push(pool[Math.floor(Math.random() * pool.length)]);
+  }
+  return out;
+}
+Object.assign(LOOKS, {"Swift": ["#f2c53d", "#fff8c0"], "Ember": ["#e8622c", "#ffd36b"], "Flamethrower": ["#d93a1e", "#ffb13b"], "Thunder Shock": ["#e8b800", "#fffb9a"], "Charge Beam": ["#f0c000", "#ffffff"], "Ice Beam": ["#6cc4e8", "#e9fbff"], "Icy Wind": ["#9bdcf2", "#ffffff"], "Powder Snow": ["#c4e8f5", "#ffffff"], "Aura Sphere": ["#2f6fe0", "#a8d4ff"], "Vacuum Wave": ["#c98a5b", "#ffe2c8"], "Sludge": ["#8a3a9e", "#d99be8"], "Acid": ["#a04cb8", "#d8f06a"], "Mud Shot": ["#8a6231", "#d8b076"], "Earth Power": ["#a5752f", "#f0cf8a"], "Confusion": ["#e0509a", "#ffc2e2"], "Psybeam": ["#c44bd1", "#f7c4ff"], "Rock Throw": ["#7d6b4f", "#c9b793"], "Power Gem": ["#c2556e", "#ffd0da"], "Dragon Breath": ["#4b7d5c", "#9df0b5"], "Dragon Pulse": ["#5b48d0", "#b9adff"], "Dark Pulse": ["#2c2233", "#8b6f9e"], "Snarl": ["#453a4d", "#b39bbd"], "Flash Cannon": ["#8ea0ad", "#f2f8fc"], "Mirror Shot": ["#a5b6c4", "#ffffff"], "Fairy Wind": ["#ee8fc0", "#ffe0f0"], "Dazzling Gleam": ["#f2a6d8", "#fff7c8"]});
+function routeMove(m, ph, t, x0, y0, x1, y1) {
+  var col = LOOKS[m], leaf = /Leaf/.test(m);
+  if (/Tackle|Quick|Headbutt|Lick|Astonish|Sneak/.test(m)) {
+    var k = (ph - .25) / .4; if (k < 0 || k > 1) return;
+    for (var i = 0; i < 8; i++) { var an = i * .785, rr = 8 + k * 34; orb(x1 + Math.cos(an) * rr, y1 + Math.sin(an) * rr * .8, 4.5 * (1 - k) + 1, col[0], col[1]); }
+    return;
+  }
+  for (var j = 0; j < 14; j++) {
+    var u = ph / .35 - j / 14 * .8; if (u < 0 || u > 1) continue;
+    var w = m === "String Shot" ? 2 : leaf ? 9 : 16 * Math.sin(u * 3.14);
+    var x = x0 + (x1 - x0) * u + (leaf ? 0 : Math.cos(u * 14 + t * 6 + j) * w * .5), y = y0 + (y1 - y0) * u + Math.sin(u * 10 + j * 2 + t * 5) * w;
+    if (leaf) { var s = Math.sin(t * 12 + j) > 0 ? P : -P;
+      g.fillStyle = col[0]; cell(x - 2 * P, y + s); cell(x - P, y + s); cell(x, y); cell(x + P, y); cell(x, y + P); cell(x - P, y + 2 * s);
+      g.fillStyle = col[1]; cell(x - P, y); cell(x + P, y - s); cell(x + 2 * P, y - s);
+    } else orb(x, y, m === "String Shot" ? 2 : 2.5 + j % 3, col[0], col[1]);
+  }
+}
+var P = 2;
+function cell(x, y) { g.fillRect(Math.round(x / P) * P, Math.round(y / P) * P, P, P); }
+function dith(i, j) { return BAYER[(j & 3) * 4 + (i & 3)]; }
+function orb(x, y, r, fill, line) {
+  var n = Math.max(1, Math.round(r / P)), cx = Math.round(x / P), cy = Math.round(y / P);
+  for (var j = -n; j <= n; j++) for (var i = -n; i <= n; i++) {
+    var d = Math.sqrt(i * i + j * j) / (n + .35); if (d > 1) continue;
+    if (line && d > 1 - 1.15 / (n + .35)) g.fillStyle = line;
+    else if (line && d < .72 && dith(cx + i, cy + j) > .3 + d * .6 + (i + j) / (n * 6)) continue;
+    else g.fillStyle = fill;
+    g.fillRect((cx + i) * P, (cy + j) * P, P, P);
+  }
+  if (line && n > 1) { g.fillStyle = "#fff"; var o = Math.round(n * .45); g.fillRect((cx - o) * P, (cy - o) * P, P, P); if (n > 3) g.fillRect((cx - o + 1) * P, (cy - o) * P, P, P); }
+}
+function stream(pts, width, outer, inner) {
+  for (var k = 1; k < pts.length; k++) {
+    var a = pts[k - 1], b = pts[k], L = Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+    for (var s = 0; s < L; s += P) {
+      var x = a[0] + (b[0] - a[0]) * s / L, y = a[1] + (b[1] - a[1]) * s / L;
+      for (var o = -width / 2; o <= width / 2; o += P) {
+        var e = Math.abs(o) / (width / 2 + .1);
+        g.fillStyle = dith(Math.round(x / P), Math.round((y + o) / P)) > e * 1.15 - .1 ? inner : outer;
+        cell(x, y + o);
+      }
+    }
+  }
+}
+function crescent(x, y, d) {
+  for (var j = -9; j <= 9; j++) for (var i = -7; i <= 10; i++) {
+    var px = i * P / .6, py = j * P / .6;
+    if (px * px + py * py > 28 * 28 || (px + 17) * (px + 17) + py * py < 30 * 30) continue;
+    g.fillStyle = dith(i, j) < px / 30 ? "#ffffff" : dith(i, j) < .7 ? "#bdeeff" : "#6fc6ee";
+    cell(x + i * P * d, y + j * P);
+  }
+}
+function drawMove(t) {
+  if (!act || act.kind !== "battle") return;
+  var e = t - act.t0, i = Math.floor((e - IN) / TURN), ph = (e - IN) / TURN - i;
+  if (i < 0 || i >= ROUNDS || ph > .78) return;
+  var A = i % 2 ? act.b : act.a, D = i % 2 ? act.a : act.b, d = D.x > A.x ? 1 : -1;
+  var m = act.moves[i], x0 = A.x + d * 26, x1 = D.x - d * 18, K = .6, lift = act.ground ? 20 : 0, y0 = A.y - lift, y1 = D.y - lift;
+  var q = Math.min(1, ph / .35), fade = ph < .6 ? 1 : (.78 - ph) / .18, n, u;
+  function at(u) { return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u]; }
+  g.save(); g.globalAlpha = fade;
+  var blue = "rgba(120,205,255,.55)", rim = "#e6f8ff";
+  if (LOOKS[m]) routeMove(m, ph, t, x0, y0, x1, y1);
+  else if (m === "Bubble" || m === "Bubble Beam") {
+    n = m === "Bubble" ? 7 : 22;
+    for (var j = 0; j < n; j++) {
+      u = ph / .35 - j / n * (m === "Bubble" ? .5 : .9);
+      if (u < 0 || u > 1) continue;
+      var c = at(u); orb(c[0], c[1] + Math.sin(u * 9 + j * 2) * (m === "Bubble" ? 8 : 4), K * (2.5 + j % 3 * (m === "Bubble" ? 1.8 : 1)), blue, rim);
+    }
+  } else if (m === "Water Gun" || m === "Hydro Pump" || m === "Scald") {
+    var w = m === "Hydro Pump" ? 8 : 4, e1 = at(q);
+    var cols = m === "Scald" ? ["rgba(255,190,170,.55)", "#ffe3d6"] : ["rgba(70,160,240,.7)", "#bfeaff"];
+    var pts = [[x0, y0]];
+    for (var k = 1; k <= 14; k++) { var cp = at(q * k / 14); pts.push([cp[0], cp[1] + Math.sin(k * 1.4 - t * 18) * w * .18]); }
+    stream(pts, w, cols[0], cols[1]);
+    for (j = 0; j < 6; j++) orb(e1[0] + Math.cos(j + t * 6) * w * 1.3, e1[1] + Math.sin(j * 1.7 + t * 6) * w * 1.3, 1.4, cols[1]);
+    if (m === "Scald") for (j = 0; j < 5; j++) orb(x1 + j * 6 - 12, y1 - ph * 60 - j * 5, K * (5 + j), "rgba(255,255,255,.28)");
+  } else if (m === "Aqua Jet") {
+    for (j = 0; j < 12; j++) { var c2 = at(Math.sin(Math.min(1, ph / .7) * Math.PI) * j / 12); orb(c2[0], c2[1] + Math.sin(j * 2 + t * 12) * 5, K * (2 + j * .4), blue, rim); }
+  } else if (m === "Whirlpool") {
+    for (j = 0; j < 26; j++) { var an = j * .55 + t * 7, r = K * (12 + j * 1.5); orb(D.x + Math.cos(an) * r, D.y + 16 - j * 1.6 + Math.sin(an) * r * .3, 1.6, blue, rim); }
+  } else if (m === "Surf") {
+    var sx = x0 - d * 60 + d * (Math.abs(x1 - x0) + 120) * Math.min(1, ph / .6);
+    for (j = 0; j < 46; j++) {
+      var hh = 55 * Math.exp(-Math.pow((j - 30) / 17, 2)), px = sx - d * (46 - j) * 2.5;
+      for (var yy = 0; yy < hh; yy += P) {
+        g.fillStyle = yy < 5 ? "#ffffff" : dith(Math.round(px / P), yy / P | 0) > yy / hh ? "rgba(120,200,245,.75)" : "rgba(40,120,205,.65)";
+        cell(px, y1 + 28 - hh + yy);
+      }
+    }
+  } else if (m === "Brine" || m === "Octazooka") {
+    var ink = m === "Octazooka";
+    if (q < 1) { var c3 = at(q); orb(c3[0], c3[1] - Math.sin(q * Math.PI) * 24, ink ? 5 : 4, ink ? "#241b3a" : blue, ink ? "#6b5a99" : rim); }
+    else for (j = 0; j < 11; j++) { var k3 = (ph - .35) * 75; orb(x1 + Math.cos(j * .57) * k3, y1 + Math.sin(j * 2.3) * k3, 2.8 - (ph - .35) * 4, ink ? "#241b3a" : "#cdefff"); }
+  } else {
+    var c4 = at(q); crescent(c4[0], c4[1], d);
+  }
+  g.globalAlpha = fade; mark(m.toUpperCase(), A.x, (A.top === undefined ? A.y - 30 : A.top) - 26, "#ffffff", 1);
+  g.restore();
+}
+function hp(f, e) {
+  var hits = 0;
+  for (var i = 0; i < ROUNDS; i++) if ((i % 2 === 0) === (f === act.b) && e > IN + i * TURN + TURN * .35) hits++;
+  return f === act.b ? 1 - hits / 3 : 1 - hits * .22;
+}
+function lunge(f, e) {
+  var i = Math.floor((e - IN) / TURN), ph = (e - IN) / TURN - i;
+  if (i < 0 || i >= ROUNDS) return {dx: 0, hide: false};
+  var attacker = i % 2 ? act.b : act.a;
+  if (f === attacker) return {dx: ph < .7 ? Math.sin(ph / .7 * Math.PI) * (/Aqua Jet|Tackle|Quick|Headbutt|Lick|Astonish|Sneak/.test(act.moves[i]) ? (act.ground ? 55 : 70) : -12) * -(f.side || (f === act.a ? -1 : 1)) : 0, hide: false};
+  return {dx: 0, hide: ph > .3 && ph < .7 && Math.floor(ph * 20) % 2 === 1};
+}
+function scene(t) {
+  var kind = ["chase", "pair", "puzzled", "nap"][acts++ % 4], a, b;
+  if (kind === "chase") {
+    a = cast(false, vil() ? "0615" : lav() ? "0041" : route() ? "0021" : "0319"); if (!a) return; a.busy = true;
+    b = find(function (f) { return !f.walks && DATA.meters[f.id] < 1.3; }); if (!b) { a.busy = false; return; }
+    b.busy = true; b.x = a.x + (a.v > 0 ? 130 : -130); b.y = a.y; b.v = Math.abs(b.v) * Math.sign(a.v);
+  } else if (kind === "pair") {
+    a = cast(false, vil() ? "0582" : lav() ? "0092" : route() ? "0012" : "0370"); if (!a) return; a.busy = true;
+    b = cast(false, vil() ? "0582" : lav() ? "0092" : route() ? "0012" : "0370"); if (!b) { a.busy = false; return; }
+    b.busy = true; b.z = a.z; b.v = a.v = Math.sign(a.v) * 16; b.x = a.x - Math.sign(a.v) * 34; b.y = a.y;
+  } else {
+    a = cast(true, kind === "nap" ? (vil() ? "0363" : lav() ? "0971" : route() ? "0285" : "0079") : (vil() ? "0613" : lav() ? "0104" : route() ? "0043" : "0054")); if (!a) return; a.busy = true;
+  }
+  act = {kind: kind, a: a, b: b, until: t + 9};
+}
+function live(t, dt) {
+  if (t > nextVisit && !visit) { legend(); nextVisit = t + 200 + Math.random() * 160; }
+  if (visit && !visit.hooked) {
+    visit.q += dt / 34; visit.x = visit.v > 0 ? -260 + visit.q * (W + 520) : W + 260 - visit.q * (W + 520);
+    visit.y = visit.y0 + Math.sin(visit.q * 7) * H * .07;
+    if (visit.q > 1) visit = null;
+  }
+  if (act && (t > act.until || fish.indexOf(act.a) < 0)) {
+    act.a.busy = false; if (act.b) act.b.busy = false; act = null; nextAct = t + 10 + Math.random() * 14;
+  }
+  if (!act && t > nextBattle) battle(t);
+  if (!act && t > nextAct) { scene(t); if (!act) nextAct = t + 5; }
+  schools.forEach(function (s) {
+    var L = s.lead;
+    if (s.k === 0) {
+      var dx = L.tx - L.x, dy = L.ty - L.y, d = Math.hypot(dx, dy);
+      if (d < 30) { L.tx = W * (.05 + Math.random() * .9); L.ty = H * (.15 + Math.random() * .5); }
+      else { L.x += dx / d * 34 * dt; L.y += dy / d * 34 * dt; }
+    }
+    var an = s.k * 2.4 + Math.sin(t * .5) * .6, r = s.k ? 24 + s.k * 9 : 0;
+    var pull = 2.2, lo = s.loose;
+    if (lo) { an = lo.a + Math.sin(t * lo.w + s.ph) * 1.3; r = lo.r * (.75 + .35 * Math.sin(t * lo.w * .7 + s.ph * 2)); pull = lo.pull; }
+    var gx = L.x + Math.cos(an) * r * 1.5, gy = L.y + Math.sin(an) * r * .8;
+    var threats = fish.filter(function (f) { return !f.walks && DATA.meters[f.id] >= 1.8 && f.z > .3; });
+    if (visit) threats.push(visit);
+    threats.forEach(function (f) {
+      var reach = f === visit ? 230 : 75, ex = s.x - f.x, ey = s.y - f.y, e = Math.hypot(ex, ey);
+      if (e < reach) { gx = s.x + ex / (e + 1) * 160; gy = s.y + ey / (e + 1) * 160; pull = 5; }
+    });
+    s.vx += ((gx - s.x) * pull - s.vx) * Math.min(1, 3 * dt); s.vy += ((gy - s.y) * pull - s.vy) * Math.min(1, 3 * dt);
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (Math.abs(s.vx) > 6) s.v = s.vx;
+  });
+}
+// Free swimmers drift toward the glass and away from it, and turn to face the way they are going.
+function depth(f, t, dt) {
+  if (f.walks || f.busy || f.zap) { f.vz = 0; f.face = f.v < 0 ? 6 : 2; return 1; }
+  if (f.tz === undefined || t > f.turnAt) { f.tz = Math.random(); f.turnAt = t + 3 + Math.random() * 6; f.vz = f.vz || 0; }
+  var want = Math.max(-.2, Math.min(.2, (f.tz - f.z) * .6));
+  f.vz += (want - f.vz) * Math.min(1, 1.8 * dt);
+  f.z = Math.max(0, Math.min(1, f.z + f.vz * dt));
+  var pace = 1 - .78 * Math.min(1, Math.abs(f.vz) / .2);
+  var heading = Math.atan2(f.v * pace, f.vz * 190) / (Math.PI / 4);
+  if (f.face === undefined) f.face = f.v < 0 ? 6 : 2;
+  var off = ((heading - f.face) % 8 + 12) % 8 - 4;
+  if (Math.abs(off) > .65) f.face = (Math.round(heading) + 8) % 8;
+  return pace;
+}
+function steer(f, t, dt) {
+  var k = 1, hungry = chase(f, t, dt);
+  if (hungry) return hungry;
+  if (act && (f === act.a || f === act.b)) {
+    if (act.kind === "battle") {
+      var e = t - act.t0, side = f.side || (f === act.a ? -1 : 1);
+      if (e < IN + TURN * ROUNDS) {
+        var ease = Math.min(1, 3.5 * dt);
+        f.x += (act.x + side * (act.ground ? 50 : 68) - f.x) * ease; f.y += (act.y - f.y) * ease; f.z += (.9 - f.z) * ease;
+        f.v = -side * 16; return 0;
+      }
+      if (f === act.b) { f.v = 16; if (!act.ground) f.y += 45 * dt; return 6; }
+      return .5;
+    } else if (act.kind === "chase") {
+      k = f === act.a ? 3 : 2.75;
+      if (f === act.a) f.y += (act.b.y - f.y) * Math.min(1, 2 * dt);
+      if ((f.x > W - 50 && f.v > 0) || (f.x < 50 && f.v < 0)) { act.a.v = -act.a.v; act.b.v = -act.b.v; }
+    } else if (act.kind === "pair") {
+      if ((f.x > W - 70 && f.v > 0) || (f.x < 70 && f.v < 0)) { act.a.v = -act.a.v; act.b.v = -act.b.v; }
+    } else k = 0;
+  } else if (visit && !f.walks && DATA.meters[f.id] < 2) {
+    var ex = f.x - visit.x, ey = f.y - visit.y;
+    if (Math.hypot(ex, ey) < 280) { f.y += Math.sign(ey || 1) * 55 * dt; k = 2.2; }
+  }
+  if (!f.walks && !f.busy) {
+    if (cursor && t - cursor.at < 3 && f.z > .35 && DATA.meters[f.id] < 2.5) {
+      var cx = cursor.x - f.x, cy = cursor.y - f.y, cd = Math.hypot(cx, cy);
+      if (cd < 260 && cd > 40) {
+        if (Math.abs(cx) > 30 && Math.sign(cx) !== Math.sign(f.v)) f.v = -f.v;
+        f.y += cy / cd * 38 * dt; k = 1.5;
+      } else if (cd <= 40) k = .15;
+    }
+    if (music) f.y += Math.sin(t * 4.2 + f.ph) * 9 * dt;
+  }
+  f.y = f.walks ? f.y : Math.max(H * .06, Math.min(H * .84, f.y));
+  return k;
+}
+// Four-point twinkles that pop in and out around a shiny.
+function noise(n) { var v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }
+function sparkle(x, y, w, h, t, seed) {
+  for (var i = 0; i < 4; i++) {
+    var cycle = t * .75 + i * .27 + seed, q = cycle - Math.floor(cycle);
+    if (q >= .6) continue;
+    var p = Math.sin(q / .6 * Math.PI), n = Math.floor(cycle) * 7 + i * 31;
+    var cx = Math.round(x + (noise(n) - .5) * w * 1.1), cy = Math.round(y + (noise(n + 1) - .5) * h * 1.1);
+    var arm = Math.round((2.5 + noise(n + 2) * 3.5) * p);
+    g.fillStyle = "rgba(255,247,178," + p + ")";
+    g.fillRect(cx - arm, cy, arm * 2 + 1, 1); g.fillRect(cx, cy - arm, 1, arm * 2 + 1);
+    g.fillStyle = "rgba(255,255,255," + p + ")"; g.fillRect(cx - 1, cy - 1, 3, 3);
+  }
+}
+var GLYPH = {
+  A:"01110 10001 10001 11111 10001 10001 10001", B:"11110 10001 10001 11110 10001 10001 11110", C:"01111 10000 10000 10000 10000 10000 01111",
+  D:"11110 10001 10001 10001 10001 10001 11110", E:"11111 10000 10000 11110 10000 10000 11111", F:"11111 10000 10000 11110 10000 10000 10000",
+  G:"01111 10000 10000 10111 10001 10001 01111", H:"10001 10001 10001 11111 10001 10001 10001", I:"11111 00100 00100 00100 00100 00100 11111",
+  J:"00111 00010 00010 00010 00010 10010 01100", K:"10001 10010 10100 11000 10100 10010 10001", L:"10000 10000 10000 10000 10000 10000 11111",
+  M:"10001 11011 10101 10101 10001 10001 10001", N:"10001 11001 10101 10011 10001 10001 10001", O:"01110 10001 10001 10001 10001 10001 01110",
+  P:"11110 10001 10001 11110 10000 10000 10000", Q:"01110 10001 10001 10001 10101 10010 01101", R:"11110 10001 10001 11110 10100 10010 10001",
+  S:"01111 10000 10000 01110 00001 00001 11110", T:"11111 00100 00100 00100 00100 00100 00100", U:"10001 10001 10001 10001 10001 10001 01110",
+  V:"10001 10001 10001 10001 10001 01010 00100", W:"10001 10001 10001 10101 10101 11011 10001", X:"10001 10001 01010 00100 01010 10001 10001",
+  Y:"10001 10001 01010 00100 00100 00100 00100", Z:"11111 00001 00010 00100 01000 10000 11111",
+  z:"00000 00000 11111 00010 00100 01000 11111", "!":"00100 00100 00100 00100 00100 00000 00100", "?":"01110 10001 00001 00110 00100 00000 00100",
+  "-":"000 000 000 111 000 000 000", ".":"0 0 0 0 0 0 1", "'":"1 1 0 0 0 0 0",
+  "♥":"01010 11111 11111 11111 01110 00100 00000", "★":"00100 00100 11111 01110 01110 11011 10001", "⚡":"00011 00110 01100 11111 00110 01100 11000", " ":"000"
+};
+function mark(text, x, y, color, size) {
+  var u = size || 2, ch = text.split(""), total = ch.reduce(function (a, c) { return a + ((GLYPH[c] || "000").split(" ")[0].length + 1) * u; }, -u);
+  var px = Math.round(x - total / 2), py = Math.round(y - 7 * u);
+  function pass(dx, dy, fill) {
+    var cx = px; g.fillStyle = fill;
+    ch.forEach(function (c) {
+      var rows = (GLYPH[c] || "000").split(" ");
+      rows.forEach(function (row, j) { for (var i = 0; i < row.length; i++) if (row[i] === "1") g.fillRect(cx + i * u + dx, py + j * u + dy, u, u); });
+      cx += (rows[0].length + 1) * u;
+    });
+  }
+  [[-u, 0], [u, 0], [0, -u], [0, u], [u, u]].forEach(function (o) { pass(o[0], o[1], "#0a1428"); });
+  pass(0, 0, color);
+}
+// Battle health panel: a slanted plate with the name on top and an HP bar under it. No numbers.
+function plainText(text, x, y, color) {
+  var cx = x;
+  text.split("").forEach(function (c) {
+    var rows = (GLYPH[c] || "000").split(" ");
+    g.fillStyle = color;
+    rows.forEach(function (row, j) { for (var i = 0; i < row.length; i++) if (row[i] === "1") g.fillRect(cx + i, y + j, 1, 1); });
+    cx += rows[0].length + 1;
+  });
+}
+function hpPanel(cx, y, name, v) {
+  var w = 62, h = 21, x0 = Math.round(cx - w / 2), skew = .22;
+  function row(r, x, width, color) { g.fillStyle = color; g.fillRect(Math.round(x0 + x + (h - r) * skew), y + r, width, 1); }
+  for (var r = 0; r < h; r++) {            // outline, body, then the darker bar well along the bottom
+    var well = r >= 11;
+    row(r, 0, w, "#17213a");
+    if (r > 0 && r < h - 1) row(r, 1, w - 2, well ? "#3a4a6a" : "#e4e8f0");
+    if (r === 1) row(r, 1, w - 2, "#ffffff");
+    if (r === 10) row(r, 1, w - 2, "#aab4c8");
+  }
+  var label = name.toUpperCase().slice(0, 12);
+  plainText(label, Math.round(x0 + 5 + (h - 4) * skew), y + 3, "#27324d");
+  var by = y + 13, bx = Math.round(x0 + 20 + (h - 14) * skew);
+  plainText("HP", Math.round(x0 + 6 + (h - 15) * skew), by - 1, "#ffb347");
+  g.fillStyle = "#101828"; g.fillRect(bx - 1, by - 1, 37, 6);
+  g.fillStyle = "#4a566e"; g.fillRect(bx, by, 35, 4);
+  var fill = Math.round(35 * v);
+  if (fill > 0) {
+    var hi = v > .5 ? ["#7ae89a", "#35b85d"] : v > .22 ? ["#ffe27a", "#e0b020"] : ["#ff9a8a", "#e04a3c"];
+    g.fillStyle = hi[1]; g.fillRect(bx, by, fill, 4);
+    g.fillStyle = hi[0]; g.fillRect(bx, by, fill, 1); g.fillRect(bx, by + 1, Math.max(0, fill - 1), 1);
+  }
+}
+function emote(f, t, top) {
+  f.top = top;
+  if (f.zap) { mark("\u26a1", f.x, top - 6 + Math.sin(t * 6) * 2, "#ffe14d"); return; }
+  if (!f.school && f !== visit && !f.busy && ["0602", "0603", "0604", "0618"].indexOf(f.id) >= 0 && (t + f.ph * 7) % 17 < 1.3) { mark("\u26a1", f.x, top - 6 + Math.sin(t * 9) * 2, "#ffe14d"); return; }
+  if (!act) return;
+  if (act.kind === "battle" && (f === act.a || f === act.b)) {
+    var e = t - act.t0, v = Math.max(0, hp(f, e)), pk = Math.max(1, Math.round(.55 * S)) / S, by = Math.round((top - 9 - 21 * pk) * S) / S;
+    g.save(); g.translate(Math.round(f.x * S) / S, by); g.scale(pk, pk);   /* finer pixels than the scene, but still whole screen pixels */
+    hpPanel(0, 0, (FISHDATA.names[f.id] || ""), v);
+    g.restore();
+    if (f === act.a && e > IN + TURN * ROUNDS) mark("\u2605", f.x, by - 8, "#ffe14d");
+    return;
+  }
+  var y = top - 6 + Math.sin(t * 4) * 2;
+  if (f === act.b && act.kind === "chase") mark("!", f.x, y, "#ff5a5a");
+  if (f === act.a && act.kind === "pair") mark("\u2665", (act.a.x + act.b.x) / 2, y, "#ff6f9c");
+  if (f === act.a && act.kind === "puzzled") mark("?", f.x, y, "#fff27a");
+  if (f === act.a && act.kind === "nap") mark("zZz".slice(0, 1 + Math.floor(t * 1.5) % 3), f.x + 8, y, "#cfe6ff");
+}
+
+// What the Mac tells us: where the pointer is, whether sound is playing, and when the charger goes in.
+var cursor = null, music = false, spark = null;
+// Click to feed: a pinch of flakes sinks, and whoever is closest goes and eats it.
+var food = [], yums = [];
+window.feed = function (x, y) {
+  var k = H / innerHeight;
+  for (var i = 0; i < 5 && food.length < 40; i++)
+    food.push({x: x * k + (Math.random() - .5) * 34, y: y * k + (Math.random() - .5) * 18, v: 16 + Math.random() * 12, ph: Math.random() * 6, c: i % 3, age: 0});
+};
+function foodStep(t, dt) {
+  var floor = H * .93;
+  food = food.filter(function (p) {
+    p.age += dt;
+    if (p.y < floor) { p.y += p.v * dt; p.x += Math.sin(t * 2 + p.ph) * 9 * dt; }
+    for (var i = 0; i < fish.length; i++) {
+      var f = fish[i];
+      if (f.busy || f.zap || f.school || (f.fed && t < f.fed)) continue;
+      if (f.walks ? p.y >= floor - 2 && Math.abs(f.x - p.x) < 16 : Math.hypot(f.x - p.x, f.y - p.y) < 17) {
+        f.fed = t + .7; yums.push({f: f, x: p.x, y: p.y, age: 0}); return false;
+      }
+    }
+    return p.age < 16;
+  });
+  yums = yums.filter(function (e) { e.age += dt; return e.age < .9; });
+}
+function drawFood() {
+  var C = [["#e8743b", "#a8432a"], ["#f2c14e", "#b07a22"], ["#d9534f", "#8e2a35"]];
+  food.forEach(function (p) {
+    var x = Math.round(p.x), y = Math.round(p.y);
+    g.globalAlpha = Math.min(1, 16 - p.age);
+    g.fillStyle = C[p.c][1]; g.fillRect(x - 3, y - 1, 8, 5); g.fillRect(x - 1, y - 3, 4, 9);
+    g.fillStyle = C[p.c][0]; g.fillRect(x - 1, y - 1, 4, 3);
+  });
+  yums.forEach(function (e) {
+    g.globalAlpha = 1 - e.age / .9;
+    var x = Math.round(e.x), y = Math.round(e.y - 14 - e.age * 22);
+    g.fillStyle = "#7c1f3a"; g.fillRect(x - 7, y - 3, 16, 8); g.fillRect(x - 5, y - 5, 4, 2); g.fillRect(x + 3, y - 5, 4, 2); g.fillRect(x - 5, y + 5, 12, 2); g.fillRect(x - 1, y + 7, 4, 2);
+    g.fillStyle = "#ff6f91"; g.fillRect(x - 5, y - 3, 4, 8); g.fillRect(x + 3, y - 3, 4, 8); g.fillRect(x - 1, y - 1, 4, 8);
+  });
+  g.globalAlpha = 1;
+}
+function chase(f, t, dt) {
+  if (!food.length || f.busy || f.zap || f.school || (act && (f === act.a || f === act.b)) || DATA.meters[f.id] >= 2.5) return 0;
+  var best = null, bd = f.walks ? 1e9 : 340;
+  food.forEach(function (p) {
+    if (f.walks && p.y < H * .93 - 2) return;
+    var d = f.walks ? Math.abs(p.x - f.x) : Math.hypot(p.x - f.x, p.y - f.y);
+    if (d < bd) { bd = d; best = p; }
+  });
+  if (!best) return 0;
+  if (Math.abs(best.x - f.x) > 6 && Math.sign(best.x - f.x) !== Math.sign(f.v)) f.v = -f.v;
+  if (f.walks) return 2.4;
+  f.y += Math.max(-70 * dt, Math.min(70 * dt, (best.y - f.y) * 3 * dt));
+  return Math.min(2.6, Math.abs(best.x - f.x) / 22);
+}
+window.setMac = function (x, y, playing) {
+  music = playing;
+  if (x < 0) { cursor = null; return; }
+  var k = (devicePixelRatio || 1) / S, t = performance.now() / 1000;
+  if (!cursor || Math.hypot(cursor.x - x * k, cursor.y - y * k) > 2) cursor = {x: x * k, y: y * k, at: t};
+};
+window.plugged = function () {
+  if (land()) return;
+  spark = {id: "0025", walks: false, zap: true, busy: true, z: 1, x: -90, y: H * .45, v: 70, ph: 0, shiny: false, until: performance.now() / 1000 + 25};
+};
+
+function fill() {
+  fish = []; act = null; visit = null; makeSchools();
+  for (var i = 0; i < count; i++) {
+    var f = {walks: i % 3 === 2}; f.id = pick(f.walks); spawn(f, false); fish.push(f);
+  }
+}
+window.setTank = function (w, clock, n, stop, rate) {
+  fps = rate || 30;
+  if (w !== water) drawn = 0;
+  if (w !== water || n !== count) { water = w; count = n; fish = []; bubbles = []; wishi = null; castle = null; spark = null; flashes = []; }
+  if (clock !== showClock) drawn = 0;
+  showClock = clock; stopped = stop;
+};
+
+function strip(name, frames, f, x, y) {
+  var i = art[name]; if (!i.width) return;
+  var w = i.width / frames; g.drawImage(i, f * w, 0, w, i.height, x, y, w, i.height);
+}
+// The backdrop is painted once per size and water, one art pixel at a time, with ordered dithering between shades.
+var backdrop = null, backKey = "";
+var BAYER = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(function (v) { return (v + .5) / 16; });
+var PAL = {
+  reef: {water: ["#cdf4f8","#aee7f1","#8ed7e9","#72c3e0","#5aaed4","#4a98c5","#3f84b4"], far: ["#4f8fba","#4480ad"], near: ["#3a6f9b","#31618c","#28527b"],
+         sand: ["#e6e8b6","#d5dda4","#c1cf96","#a9bd8a","#8fa87f","#769275"]},
+  deep: {water: ["#24497c","#1d3d6e","#183360","#132a53","#102247","#0d1c3c","#0a1732"], far: ["#0c1b38","#0a1730"], near: ["#09142b","#071025","#050c1d"],
+         sand: ["#40566a","#374b5f","#2e4053","#263647","#1f2d3c","#192532"]},
+  lagoon: {water: ["#ffe3b0", "#ffc49a", "#f9a191", "#e58398", "#c56f9f", "#9e62a0", "#79589b"], far: ["#7b4f8e", "#694283"], near: ["#57357a", "#48296b", "#3a1f5b"], sand: ["#f6d2a2", "#e8b793", "#d49c88", "#bb8381", "#9d6d7a", "#805a70"]},
+  kelp: {water: ["#d5f3c4", "#b2e3ae", "#8fcf9e", "#70b891", "#579f84", "#458877", "#38726b"], far: ["#35705f", "#2d6054"], near: ["#265146", "#1f433b", "#193630"], sand: ["#cfd193", "#b8bf82", "#9eaa75", "#859468", "#6d7e5c", "#58694f"]},
+  arctic: {water: ["#86a8d6", "#6b8cc4", "#5572b0", "#445d9b", "#374b86", "#2d3c72", "#24305f"], far: ["#2b3f6e", "#243561"], near: ["#1d4a4c", "#173d42", "#123137"], sand: ["#f7fbff", "#e5eef9", "#cddcee", "#b4c7e0", "#9bb1d0", "#849bbf"]},
+  volcano: {water: ["#5a2138", "#4a1a32", "#3c142c", "#300f26", "#260b20", "#1d081a", "#150514"], far: ["#1c0711", "#17050e"], near: ["#12040b", "#0d0208", "#080105"], sand: ["#6b3b36", "#59302f", "#472628", "#381d21", "#2b161b", "#1f1015"]},
+  lavender: {water: ["#171038", "#231752", "#33206b", "#482c84", "#653e9a", "#8a58ab", "#b47bb8"], far: ["#5b4288", "#493375"], near: ["#392661", "#2c1d4f", "#20143c"], sand: ["#8d7fab", "#7a6c99", "#675a86", "#554973", "#443a60", "#352d4e"], path: ["#c3b7d6", "#ab9dc2", "#9384ad", "#7b6d96"]},
+  route: {water: ["#5aa9e6", "#70b9ec", "#88c9f1", "#a0d8f5", "#b9e5f8", "#d0f0fa", "#e5f8fb"], far: ["#9ccf9f", "#7fbb8d"], near: ["#4e9a68", "#3b8259", "#2c6a4b"], sand: ["#cfe58d", "#b5d677", "#99c465", "#7eae57", "#66974c", "#507f41"], path: ["#f0dfa8", "#e2c98e", "#cfb075", "#b99661"]},
+  xmas: {water: ["#f4fdff", "#ddf3fb", "#c1e5f5", "#a3d3ec", "#86bee0", "#6da8d1", "#5b93c0"], far: ["#a9cfe4", "#8fbbd6"], near: ["#7aa7c7", "#6793b6", "#557fa4"], sand: ["#f5fbff", "#e4f0f8", "#cfe2ef", "#b7d0e3", "#9fbcd4", "#89a8c3"]}
+};
+function dark() { return water === "deep" || water === "volcano"; }
+function hex(s) { var n = parseInt(s.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+function paint(w, h) {
+  var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  var x2 = cv.getContext("2d"), im = x2.createImageData(w, h), d = im.data, p = PAL[water];
+  var wp = p.water.map(hex), far = p.far.map(hex), near = p.near.map(hex), sand = p.sand.map(hex), path = p.path && p.path.map(hex);
+  function ramp(list, v, x, y) {
+    var f = Math.max(0, Math.min(.999, v)) * (list.length - 1), i = Math.floor(f);
+    return list[(f - i) > BAYER[(y & 3) * 4 + (x & 3)] ? i + 1 : i];
+  }
+  var horizon = h * .7;
+  for (var x = 0; x < w; x++) {
+    var r1 = horizon - 62 - 34 * Math.sin(x / 97 + 1) - 20 * Math.sin(x / 41) - 7 * Math.sin(x / 13);
+    var r2 = horizon - 26 - 24 * Math.sin(x / 63 + 4) - 14 * Math.sin(x / 29 + 2) - 5 * Math.sin(x / 9);
+    for (var y = 0; y < h; y++) {
+      var c;
+      if (y >= horizon + 5 * Math.sin(x / 80) + 2 * Math.sin(x / 19)) {
+        var depth = (y - horizon) / (h - horizon);
+        var ripple = Math.sin(y * (.55 - depth * .3) + 3 * Math.sin(x / 47) + Math.sin(x / 17));
+        c = ramp(sand, .78 - depth * .75 + ripple * .11, x, y);
+        if (path) {
+          var off = Math.abs(y - h * (.885 + .035 * Math.sin(x / 150 + 1))) / (h * (.032 + .008 * Math.sin(x / 61))) + .08 * Math.sin(x / 7 + y / 5);
+          if (off < 1) c = ramp(path, off * off * .9 + ripple * .08, x, y);
+        }
+      }
+      else if (y >= r2) c = ramp(near, (y - r2) / 90 + (y - r2 < 3 ? -1 : .25), x, y);
+      else if (y >= r1) c = ramp(far, (y - r1) / 120, x, y);
+      else c = ramp(wp, y / horizon, x, y);
+      var k = (y * w + x) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
+    }
+  }
+  x2.putImageData(im, 0, 0); return cv;
+}
+function light(t) {
+  if (land()) return;
+  g.save(); g.globalCompositeOperation = "lighter";
+  var strength = dark() ? .07 : .17, bottom = H * .85, B4 = 4;
+  for (var i = 0; i < 7; i++) {
+    var x = W * (i + .5) / 7 + Math.sin(t * .13 + i * 2) * 40, w = 26 + 22 * Math.sin(i * 1.7 + 1) * Math.sin(i), a = strength * (.55 + .45 * Math.sin(t * .4 + i * 1.3));
+    g.fillStyle = "rgba(210,250,255," + a + ")";
+    for (var yy = 0; yy < bottom; yy += B4) {
+      var u = yy / bottom, l = x - 170 * u, r = x + w + 30 + (w * 1.4 - 150) * u;
+      for (var xx = Math.floor(l / B4) * B4; xx < r; xx += B4) if (dith(xx / B4, yy / B4) < (1 - u) * .62) g.fillRect(xx, yy, B4 / 2, B4 / 2);
+    }
+  }
+  g.fillStyle = "rgba(220,255,245," + (dark() ? .03 : .09) + ")";
+  for (var y = Math.ceil(H * .73); y < H; y += 3) {
+    for (var x0 = 0; x0 < W; x0 += 3) {
+      var v = Math.sin(x0 / 23 + t * .7 + Math.sin(y / 17 + t * .4) * 2) + Math.sin(y / 11 - t * .5 + Math.sin(x0 / 31) * 2);
+      if (v > 1.45) g.fillRect(x0, y, 3, 2);
+    }
+  }
+  g.restore();
+}
+var shade = document.createElement("canvas"), sg = shade.getContext("2d");
+function shaded(s, b, sx, sy, z) {
+  if (shade.width < b.w || shade.height < b.h) { shade.width = Math.max(shade.width, b.w); shade.height = Math.max(shade.height, b.h); }
+  sg.globalCompositeOperation = "source-over"; sg.clearRect(0, 0, shade.width, shade.height);
+  sg.drawImage(s.img, sx, sy, b.w, b.h, 0, 0, b.w, b.h);
+  sg.globalCompositeOperation = "source-atop";
+  var gr = sg.createLinearGradient(0, 0, 0, b.h);
+  gr.addColorStop(0, "rgba(235,255,255,.22)"); gr.addColorStop(.45, "rgba(235,255,255,0)"); gr.addColorStop(1, "rgba(4,24,52,.34)");
+  sg.fillStyle = gr; sg.fillRect(0, 0, b.w, b.h);
+  sg.fillStyle = (dark() ? "rgba(12,30,66," : vil() ? "rgba(176,196,232," : lav() ? "rgba(120,92,184," : route() ? "rgba(200,232,246," : "rgba(72,150,196,") + ((1 - z) * (dark() ? .5 : land() ? .2 : .38)) + ")"; sg.fillRect(0, 0, b.w, b.h);
+  return shade;
+}
+var props = [];
+function shinyId(id) { return (id[0] === "M" ? "S" : "9") + id.slice(1); }
+// Transformations: Palafin turns into its Hero form mid-battle, and Wishiwashi merge into one giant when something big comes close.
+var flashes = [], wishi = null, nextWishi = 25;
+function transform(t, dt) {
+  if (act && act.kind === "battle" && act.a.id === "Mpal" && t - act.t0 > IN + TURN * 1.5) {
+    act.a.id = "MpalH"; flashes.push({f: act.a, age: 0});
+  }
+  flashes = flashes.filter(function (e) { e.age += dt; return e.age < .9; });
+  if (land()) return;
+  if (!wishi && t > nextWishi) {
+    var dir = Math.random() < .5 ? 1 : -1;
+    wishi = {state: "school", t0: t, x: dir > 0 ? -140 : W + 140, y: H * (.28 + Math.random() * .3), v: dir, z: .8, spread: 1, fish: [], big: {id: "MwisS", school: true, z: .7, ph: 0}};
+    for (var k = 0; k < 14; k++) wishi.fish.push({id: "Mwis", school: true, z: .5 + Math.random() * .4, ph: Math.random() * 6, a: k * 2.4, r: 14 + k * 4.5});
+  }
+  if (!wishi) return;
+  var e = t - wishi.t0;
+  wishi.x += wishi.v * (wishi.state === "big" ? 26 : 38) * dt;
+  if (wishi.state === "school") {
+    wishi.spread = Math.min(1, wishi.spread + dt);
+    var near = visit && Math.abs(visit.x - wishi.x) < 260 || fish.some(function (f) { return !f.walks && DATA.meters[f.id] >= 1.8 && f.z > .3 && Math.hypot(f.x - wishi.x, f.y - wishi.y) < 150; });
+    if (!wishi.done && wishi.x > W * .15 && wishi.x < W * .85 && (near || e > 14)) { wishi.state = "merge"; wishi.t0 = t; }
+  } else if (wishi.state === "merge") {
+    wishi.spread = Math.max(0, 1 - e / 1.6);
+    if (e > 1.6) { wishi.state = "big"; wishi.t0 = t; flashes.push({f: wishi, age: 0}); }
+  } else if (e > 13) { wishi.state = "school"; wishi.done = true; wishi.t0 = t; wishi.spread = 0; flashes.push({f: wishi, age: 0}); }
+  if ((wishi.v > 0 && wishi.x > W + 260) || (wishi.v < 0 && wishi.x < -260)) { wishi = null; nextWishi = t + 70 + Math.random() * 110; }
+}
+function wishiParts(t) {
+  if (!wishi) return [];
+  if (wishi.state === "big") { var b = wishi.big; b.x = wishi.x; b.y = wishi.y; b.v = wishi.v; return [b]; }
+  wishi.fish.forEach(function (f) {
+    var an = f.a + t * .5, r = f.r * wishi.spread;
+    f.x = wishi.x + Math.cos(an) * r * 1.5; f.y = wishi.y + Math.sin(an) * r * .8; f.v = wishi.v;
+  });
+  return wishi.fish;
+}
+function drawFlashes() {
+  flashes.forEach(function (e) {
+    var q = e.age / .9;
+    orb(e.f.x, e.f.y, 18 + q * 90, "rgba(255,255,230," + (.55 * (1 - q)) + ")", "rgba(255,255,255," + (.9 * (1 - q)) + ")");
+  });
+}
+// Wiglett, Wugtrio, Sandygast and Palossand rise out of the sand, look around for a bit, and sink back in.
+var castle = null, nextCastle = 18;
+function sandcastle(t) {
+  if (land()) return;
+  if (!castle && t > nextCastle) castle = {id: ["0960", "0960", "0961", "0769", "0769", "0770"][Math.floor(Math.random() * 6)], x: W * (.12 + Math.random() * .76), y: H * (.88 + Math.random() * .09), t0: t, row: Math.random() < .5 ? 1 : 7, shiny: Math.random() < .16};
+  if (!castle) return;
+  var e = t - castle.t0, up = Math.min(1, e / 1.6, (10 - e) / 1.6);
+  if (e > 10) { castle = null; nextCastle = t + 15 + Math.random() * 25; return; }
+  var cs = castle;
+  props.push({y: cs.y, draw: function () {
+    var s = cs.shiny && sheet("9" + cs.id.slice(1));
+    if (!s || !s.side) s = sheet(cs.id);
+    if (!s || !s.side) return;
+    var row = s.body[cs.row] ? cs.row : 0, b = s.body[row], k = 26 * Math.sqrt(DATA.meters[cs.id]) * 1.05 / s.side; k = Math.max(1, Math.round(k * S)) / S;
+    var w = b.w * k, h = b.h * k, show = Math.max(0, up), fr = Math.floor(t * 3) % s.n;
+    g.save(); g.beginPath(); g.rect(cs.x - w, cs.y - h * 2, w * 2, h * 2); g.clip();
+    g.filter = dark() ? "brightness(.6)" : "none";
+    g.drawImage(s.img, fr * s.fw + b.x, row * s.fh + b.y, b.w, b.h, Math.round(cs.x - w / 2), Math.round(cs.y - h * show), w, h);
+    g.restore();
+    var mw = Math.round(w * .55);
+    g.fillStyle = dark() ? "#4a5a5c" : "#b9bd8c"; g.fillRect(Math.round(cs.x - mw), Math.round(cs.y - 2), mw * 2, 4);
+    g.fillStyle = dark() ? "#5d6e6d" : "#d8d6a0"; g.fillRect(Math.round(cs.x - mw * .7), Math.round(cs.y - 4), Math.round(mw * 1.4), 3);
+  }});
+}
+function routeSky(t) {
+  var puffs = [[0, 6, 22], [30, -6, 31], [66, 0, 26], [96, 9, 18]];
+  for (var i = 0; i < 6; i++) {
+    var k = .6 + noise(i + 2) * .6, span = W + 340, x = (noise(i + 9) * span + t * (5 + 7 * k)) % span - 210, y = H * (.05 + noise(i + 4) * .34);
+    puffs.forEach(function (p) { orb(x + p[0] * k, y + (p[1] + 7) * k, p[2] * k, "#cfe6f4"); });
+    puffs.forEach(function (p) { orb(x + p[0] * k, y + p[1] * k, p[2] * k, "#f8fdff"); });
+  }
+}
+// Every so often a Snorlax is fast asleep on the trail. He fades in, snores for a while, and is gone again.
+var snore = null, nextSnore = 45, snorlax = null;
+function snooze(t) {
+  if (!snorlax) {
+    snorlax = {img: new Image()};
+    snorlax.img.onload = function () { var d = ROUTE.snorlax; snorlax.n = Math.floor(snorlax.img.width / d.w); snorlax.b = body(snorlax.img, d.w, d.h, snorlax.n, 0); };
+    snorlax.img.src = ROUTE.snorlax.png;
+  }
+  if (!snore && t > nextSnore) snore = {x: W * (.15 + Math.random() * .7), t0: t};
+  if (!snore || !snorlax.b) return;
+  var e = t - snore.t0, x = snore.x;
+  if (e > 50) { snore = null; nextSnore = t + 150 + Math.random() * 210; return; }
+  var y = Math.round(H * (.885 + .035 * Math.sin(x / 150 + 1)) + 14);
+  props.push({y: y, draw: function () {
+    var b = snorlax.b, k = 88 / Math.max(b.w, b.h), w = b.w * k, h = b.h * k;
+    g.save(); g.globalAlpha = Math.min(1, e / 2, (50 - e) / 2);
+    g.fillStyle = "rgba(3,18,30,.125)"; g.fillRect(Math.round(x - w * .42), y - 3, Math.round(w * .84), 6);
+    g.drawImage(snorlax.img, (Math.floor(t * 1.5) % snorlax.n) * ROUTE.snorlax.w + b.x, b.y, b.w, b.h, Math.round(x - w / 2), Math.round(y - h), w, h);
+    mark("zZz".slice(0, 1 + Math.floor(t * 1.5) % 3), x + w * .3, y - h - 6, "#cfe6ff");
+    g.restore();
+  }});
+}
+// Now and then a flyer picks a treetop, lands on it, sits for a bit and takes off again.
+var treeTops = [], nextPerch = 6;
+function perching(t, dt) {
+  if (!route()) return;
+  if (t > nextPerch) {
+    nextPerch = t + 4 + Math.random() * 7;
+    var taken = fish.filter(function (f) { return f.perch; });
+    var spots = treeTops.filter(function (s) { return s.x > 30 && s.x < W - 30 && !taken.some(function (f) { return Math.abs(f.perch.x - s.x) < 40; }); });
+    var bird = find(function (f) { return !f.walks && !f.perch && f.x > 0 && f.x < W && DATA.meters[f.id] < 1.7; });
+    if (taken.length < 4 && spots.length && bird) {
+      var s = spots[Math.floor(Math.random() * spots.length)];
+      bird.busy = true; bird.perch = {x: s.x, y: s.y - 10 * Math.sqrt(DATA.meters[bird.id]), sit: false, until: 0};
+    }
+  }
+  fish.forEach(function (f) {
+    var p = f.perch; if (!p) return;
+    f.busy = true;
+    if (!p.sit) {
+      var dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy), sp = Math.min(d, Math.max(28, Math.min(95, d * 1.6)) * dt);
+      if (d < 2) { p.sit = true; p.until = t + 6 + Math.random() * 10; }
+      else { f.x += dx / d * sp; f.y += dy / d * sp; if (Math.abs(dx) > 3) f.v = (dx < 0 ? -1 : 1) * Math.abs(f.v); }
+    } else {
+      f.x = p.x; f.y = p.y;
+      if (t > p.until) { f.perch = null; f.busy = false; f.tz = undefined; f.v = (Math.random() < .5 ? -1 : 1) * (22 + Math.random() * 20); f.lift = t + 2.2; }
+    }
+    f.face = f.v < 0 ? 6 : 2;
+  });
+  fish.forEach(function (f) { if (f.lift) { if (t > f.lift) f.lift = 0; else f.y -= 42 * dt; } });
+}
+// Walkers stop every so often to stand around, look about and do their idle animation.
+function posing(f, t) {
+  if (!land() || !f.walks) return false;
+  var gr = walkBand() || [H * .78, H * .96];
+  f.z = Math.max(0, Math.min(1, (f.y - gr[0]) / (gr[1] - gr[0])));   /* on the ground, size follows how far down the screen they are */
+  if (act && act.kind === "battle" && (f === act.a || f === act.b)) return t - act.t0 > IN && t - act.t0 < IN + TURN * ROUNDS;
+  if (f.busy || food.length || f.x < 20 || f.x > W - 20) { f.pose = null; return false; }
+  if (f.poseAt === undefined) f.poseAt = t + 2 + Math.random() * 14;
+  if (!f.pose && t > f.poseAt) f.pose = {until: t + 2.5 + Math.random() * 4, face: [0, 0, 1, 7, f.v < 0 ? 6 : 2][Math.floor(Math.random() * 5)]};
+  if (f.pose && t > f.pose.until) { f.pose = null; f.poseAt = t + 7 + Math.random() * 16; }
+  return !!f.pose;
+}
+// Trainers stroll down the trail now and then, each with a Pokémon following behind.
+var routeTrainers = [
+  {who: "red", pals: ["Mpika", "0001", "0133"], next: 4, dir: -1},
+  {who: "misty", pals: ["0387", "0152", "0470"], next: 26, dir: 1},
+  {who: "blue", pals: ["0127", "0133", "0102"], next: 70, dir: -1},
+  {who: "steven", pals: ["0285", "0204", "0185"], next: 115, dir: 1},
+  {who: "silver", pals: ["0123", "0216", "0252"], next: 160, dir: -1},
+  {who: "cynthia", pals: ["0417", "0406", "0585"], next: 205, dir: 1}
+].map(trainerOf);
+var lavTrainers = [
+  {who: "agatha", pals: ["0971", "0104", "0228"], next: 4, dir: -1},
+  {who: "sabrina", pals: ["0197", "0302", "0778"], next: 45, dir: 1},
+  {who: "will", pals: ["0359", "0562", "0570"], next: 100, dir: -1},
+  {who: "janine", pals: ["0229", "0052", "0710"], next: 160, dir: 1}
+].map(trainerOf);
+var villageTrainers = [
+  {who: "red", pals: ["0025", "0225", "0133"], next: 4, dir: -1},
+  {who: "misty", pals: ["0363", "0393", "0361"], next: 30, dir: 1},
+  {who: "blue", pals: ["0471", "0215", "0234"], next: 75, dir: -1},
+  {who: "steven", pals: ["0712", "0875", "0220"], next: 120, dir: 1},
+  {who: "silver", pals: ["0215", "0613", "0872"], next: 165, dir: -1},
+  {who: "cynthia", pals: ["0459", "0471", "0216"], next: 210, dir: 1}
+].map(trainerOf);
+function trainerOf(c) { c.img = new Image(); c.img.src = (ROUTE.trainers[c.who] || LAV.trainers[c.who]); c.x = null; c.first = c.next; return c; }
+var trainers = routeTrainers;
+function trailY(x) { if (vil()) { var pb = villagePath(); return (pb[0] + pb[1]) / 2 + 4; } return H * (.885 + .035 * Math.sin(x / 150 + 1)) + 4; }
+// Now and then two trainers meet on the trail, stop, and send their Pokémon out to battle.
+var duel = null, nextDuel = 75;
+function pickPal(c) { return c.pals[Math.floor(Math.random() * c.pals.length)]; }
+function dueling(t) {
+  if (!duel) {
+    if (t < nextDuel || act) return;
+    var free = trainers.filter(function (c) { return c.x === null && c.img.width; }).sort(function () { return Math.random() - .5; });
+    if (free.length < 2) { nextDuel = t + 10; return; }
+    var L = free[0], R = free[1], cx = W * (.38 + Math.random() * .24);
+    L.dir = 1; L.x = -50; R.dir = -1; R.x = W + 50;
+    [L, R].forEach(function (c) { c.pal = pickPal(c); c.duel = true; c.out = false; c.still = false; });
+    L.stop = cx - 88; R.stop = cx + 88;
+    duel = {L: L, R: R, x: cx, act: null};
+  }
+  nextBattle = Math.max(nextBattle, t + 30);
+  var d = duel;
+  if (!d.act) {
+    if (d.L.still && d.R.still && !act) {
+      var mk = function (c) { return {walks: true, busy: true, id: c.pal, shiny: false, z: .9, ph: Math.random() * 6, v: c.dir * 12, x: c.x - c.dir * 46, y: trailY(c.x)}; };
+      var a = mk(d.L), b = mk(d.R);
+      if (Math.random() < .5) { var sw = a; a = b; b = sw; }
+      fish.push(a, b); d.L.out = d.R.out = true;
+      act = d.act = {kind: "battle", a: a, b: b, t0: t, until: t + IN + TURN * ROUNDS + 3, x: d.x, y: trailY(d.x), ground: true,
+                     moves: movesFor(a, b)};
+      act.a.side = a.v > 0 ? -1 : 1; act.b.side = -act.a.side;
+    }
+  } else if (act !== d.act || t > d.act.t0 + IN + TURN * ROUNDS + 1.6) {
+    fish = fish.filter(function (f) { return f !== d.act.a && f !== d.act.b; });
+    if (act === d.act) act = null;
+    [d.L, d.R].forEach(function (c) { c.duel = c.out = c.still = false; });
+    duel = null; nextDuel = t + 150 + Math.random() * 210;
+  }
+}
+function strollers(t, dt) {
+  if (strollers.scene !== water) {
+    strollers.scene = water; duel = null; nextDuel = t + 75;
+    trainers = lav() ? lavTrainers : vil() ? villageTrainers : routeTrainers;
+    trainers.forEach(function (c) { c.x = null; c.duel = c.out = c.still = false; c.next = t + c.first; });
+  }
+  dueling(t);
+  trainers.forEach(function (c) {
+    if (c.x === null) {
+      if (t < c.next || !c.img.width) return;
+      c.x = c.dir > 0 ? -50 : W + 50; c.pal = c.pals[Math.floor(Math.random() * c.pals.length)];
+    }
+    if (c.duel) { c.x += c.dir * 46 * dt; c.still = (c.stop - c.x) * c.dir <= 0; if (c.still) c.x = c.stop; }
+    else c.x += c.dir * 24 * dt;
+    var px = c.x - c.dir * 46;
+    if (!c.duel && (c.dir > 0 ? px > W + 70 : px < -70)) { c.x = null; c.dir = -c.dir; c.next = t + 90 + Math.random() * 150; return; }
+    var y = trailY(c.x), py = trailY(px);
+    props.push({y: y, draw: function () {
+      var k = 1.5, fr = c.still ? 0 : Math.floor(t * (c.duel ? 8 : 5)) % 4;
+      g.fillStyle = "rgba(3,18,30,.125)"; g.fillRect(Math.round(c.x - 12), Math.round(y - 3), 24, 6);
+      g.save(); g.translate(Math.round(c.x * S) / S, Math.round(y * S) / S); if (c.dir > 0) g.scale(-1, 1);
+      g.drawImage(c.img, fr * 32, 0, 32, 32, -16 * k, -31 * k, 32 * k, 32 * k); g.restore();
+    }});
+    if (!c.out) props.push({y: py, draw: function () {
+      var s = sheet(c.pal); if (!s || !s.side) return;
+      var row = c.dir < 0 ? 6 : 2, b = s.body[row], k = span(c.pal) * 1.1 / s.side; k = Math.max(1, Math.round(k * S * 4) / 4) / S;
+      var w = b.w * k, h = b.h * k;
+      g.fillStyle = "rgba(3,18,30,.125)"; g.fillRect(Math.round(px - w * .35), Math.round(py - 2), Math.round(w * .7), 5);
+      g.drawImage(s.img, (Math.floor(t * 6) % s.n) * s.fw + b.x, row * s.fh + b.y, b.w, b.h, Math.round((px - w / 2) * S) / S, Math.round((py - h) * S) / S, w, h);
+    }});
+  });
+}
+function scenery(t) {
+  props = [];
+  function plant(name, frames, fr, x, y) {
+    var i = art[name]; if (!i.width) return;
+    props.push({y: y + i.height, draw: function () {
+      g.filter = dark() ? "brightness(.55)" : "none"; strip(name, frames, fr, x, y); g.filter = "none";
+    }});
+  }
+  // Trees stand on their base line, so the short one is planted as low as the tall one.
+  function tree(name, x, base, fr, scale) {
+    var i = art[name]; if (!i.width) return;
+    var sc = scale || .75, w = i.width / 8 * sc, h = i.height * sc, full = 84 * sc;
+    treeTops.push({x: Math.round(x + full / 2), y: base - h + 8});
+    props.push({y: base, draw: function () { g.drawImage(i, fr * i.width / 8, 0, i.width / 8, i.height, Math.round(x + (full - w) / 2), base - h, w, h); }});
+  }
+  var key = water + Math.ceil(W) + "x" + Math.ceil(H);
+  if (key !== backKey) { backdrop = (lav() ? lavPaint : vil() ? villagePaint : wreck() ? wreckPaint : paint)(Math.ceil(W), Math.ceil(H)); backKey = key; }
+  g.drawImage(backdrop, 0, 0, backdrop.width / (backdrop.hd || 1), backdrop.height / (backdrop.hd || 1));
+  if (route()) {
+    routeSky(t);
+    snooze(t);
+    strollers(t, Math.min(.1, t - (strollers.t || t))); strollers.t = t;
+    treeTops = [];
+    var rf = Math.floor(t * 3);
+    // Trees stay at the back and grass comes in a few patches, so the path is clear to watch the walkers.
+    // Smaller trees scattered further back, at uneven spacing and heights.
+    for (var bx = 30, bj = 0; bx < W; bx += 48 + noise(bj + 40) * 70, bj++)
+      tree(["tree2", "tree3", "tree4", "tree1"][Math.floor(noise(bj + 11) * 4)], Math.round(bx), Math.round(H * (.728 + noise(bj + 23) * .022)), (rf + bj * 5) % 8, .5);
+    [H * .755, H * .785].forEach(function (floor, r) {
+      for (var x2 = -30 + r * 120, j = r; x2 < W; x2 += 240, j++)
+        tree(["tree1", "tree4", "tree3", "tree2"][(2 * j + r) % 4], x2, Math.round(floor + (j * 7) % 10), (rf + j * 3) % 8);
+    });
+    for (var gx = 60, gj = 0; gx < W; gx += 260, gj++) {
+      for (var q = 0; q < 2; q++) plant("bush" + ((gj + q) % 3 + 1), 8, (rf + gj + q) % 8, gx + q * 38, Math.round(H * (gj % 2 ? .93 : .76)) - 44 + q * 6);
+      if (gj % 3 === 1) plant("rocks", 1, 0, gx + 150, Math.round(H * .78) - 34);
+    }
+    return;
+  }
+  if (wreck()) { wreckScenery(t); return; }
+  if (vil()) { villageScenery(t); strollers(t, Math.min(.1, t - (strollers.t || t))); strollers.t = t; return; }
+  if (lav()) { lavScenery(t); strollers(t, Math.min(.1, t - (strollers.t || t))); strollers.t = t; return; }
+  var xmas = water === "xmas";
+  if (xmas) xmasBack(t);
+  var mid = art.xgift2;
+  if (xmas && mid && mid.width) props.push({y: H * .9, draw: function () { g.drawImage(mid, Math.round(W * .5 - mid.width / 2), Math.round(H * .9 - mid.height)); }});
+  var f = Math.floor(t * 5);
+  [H - 245, H - 200, H - 172].forEach(function (floor, r) {
+    g.filter = dark() ? "brightness(.55)" : "none";
+    for (var x2 = -14 - r * 23, j = r; x2 < W; x2 += 71, j++) {
+      if ((j + r) % 3 !== 2) {
+        var p = {name: j % 2 ? "kelp2" : "kelp1", f: (f + j * 3) % 8, x: x2, y: Math.round(floor + 26 + (j * 7) % 18)};
+        plant(p.name, 8, p.f, p.x, p.y);
+      }
+      if ((j + r) % 2 === 0) plant("coral" + ((j + r) % 3 + 1), 8, (f + j) % 8, x2 + 12, floor + 98);
+      if ((j + r) % 5 === 3) plant("rocks", 1, 0, x2, floor + 106);
+    }
+    g.filter = "none";
+  });
+}
+
+// The pixel clock from the Watch face. Lavender Town gets a purple copy, recolored by hand since WebKit has no canvas filters.
+var purpled = {};
+function purple(name) {
+  if (purpled[name]) return purpled[name];
+  var i = art[name], cv = document.createElement("canvas"); cv.width = i.width; cv.height = i.height;
+  var x = cv.getContext("2d"); x.drawImage(i, 0, 0);
+  var im = x.getImageData(0, 0, i.width, i.height), d = im.data;
+  for (var k = 0; k < d.length; k += 4) {
+    var lo = Math.min(d[k], d[k + 1], d[k + 2]), hi = Math.max(d[k], d[k + 1], d[k + 2]), c = hi - lo;
+    d[k] = lo + c * .55; d[k + 1] = lo; d[k + 2] = hi;
+  }
+  x.putImageData(im, 0, 0); return purpled[name] = cv;
+}
+function clock() {
+  var dig = art["clock-digits"], let_ = art["clock-date"]; if (!dig.width || !let_.width) return;
+  if (lav()) { dig = purple("clock-digits"); let_ = purple("clock-date"); }
+  var d = new Date(), time = (d.getHours() % 12 || 12) + ":" + ("0" + d.getMinutes()).slice(-2), u = 4;
+  var step = function (ch) { return (ch === ":" ? 7.5 : 14) * u; };
+  var x = (W - time.split("").reduce(function (a, ch) { return a + step(ch); }, u)) / 2;
+  time.split("").forEach(function (ch) {
+    g.drawImage(dig, (ch === ":" ? 10 : +ch) * 16, 0, 16, 25, Math.round(x - (ch === ":" ? 3.2 * u : 0)), 42, 16 * u, 25 * u);
+    x += step(ch);
+  });
+  var text = ["SUN","MON","TUE","WED","THU","FRI","SAT"][d.getDay()] + " " + d.getDate(), v = 2;
+  var sp = function (ch) { return (ch === " " ? 4 : 6.4) * v; };
+  x = (W - text.split("").reduce(function (a, ch) { return a + sp(ch); }, 0)) / 2;
+  text.split("").forEach(function (ch) {
+    var i = "0123456789ADEFHIMNORSTUW".indexOf(ch);
+    if (i >= 0) g.drawImage(let_, i * 9, 0, 9, 12, Math.round(x), 150, 9 * v, 12 * v);
+    x += sp(ch);
+  });
+}
+
+// Hover a Pokémon to see who it is.
+function nameTag() {
+  if (!cursor || (window.Fishing && Fishing.on)) return;
+  var best = null;
+  fish.concat(visit ? [visit] : []).forEach(function (f) {
+    var b = f.box; if (!b || f.hidden || (f !== visit && fish.indexOf(f) < 0)) return;
+    if (cursor.x > b.x - 5 && cursor.x < b.x + b.w + 5 && cursor.y > b.y - 5 && cursor.y < b.y + b.h + 5) best = f;
+  });
+  if (!best) return;
+  var id = best.id, n = FISHDATA.names[id] || (id[0] === "9" && FISHDATA.names["0" + id.slice(1)]); if (!n) return;
+  var star = id[0] === "9" || (best.shiny && sheets[shinyId(id)] && sheets[shinyId(id)].side);
+  var text = n.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), x = Math.max(60, Math.min(W - 60, best.box.x + best.box.w / 2)), y = Math.max(12, best.box.y - 4);
+  mark(text + (star ? " ★" : ""), x, y, star ? "#ffe14d" : "#ffffff", 1);
+}
+// Every so often one of them stops, glows white and evolves.
+var EVOLVES = {
+  "0010": "0011", "0013": "0014", "0285": "0286", "0216": "0217", "0172": "Mpika", "0133": "0470",
+  "0016": "0017", "0017": "0018", "0021": "0022", "0276": "0277", "0396": "0397", "0165": "0166",
+  "0063": "0064", "0064": "0065", "0096": "0097", "0280": "0281", "0281": "0282", "0574": "0575", "0104": "0105", "0228": "0229", "0710": "0711",
+  "0092": "0093", "0041": "0042", "0353": "0354", "0355": "0356", "0200": "0429", "0425": "0426", "0608": "0609", "0198": "0430", "0343": "0344", "0577": "0578", "0517": "0518",
+  "0363": "0364", "0220": "0221", "0613": "0614", "0361": "0362", "0582": "0583", "0583": "0584", "0459": "0460", "0364": "0365", "0215": "0461", "0221": "0473", "0698": "0699", "0585": "0586", "0996": "0997", "0997": "0998", "0333": "0334", "0175": "0176",
+  "0007": "0008", "0008": "0009", "0054": "0055", "0060": "0061", "0061": "0062", "0079": "0080", "0086": "0087", "0090": "0091", "0098": "0099", "0116": "0117", "0117": "0230", "0120": "0121",
+  "0129": "0130", "0147": "0148", "0148": "0149", "0158": "0159", "0159": "0160", "0170": "0171", "0183": "0184", "0223": "0224", "0258": "0259", "0270": "0271", "0271": "0272",
+  "0318": "0319", "0339": "0340", "0341": "0342", "0349": "0350", "0393": "0394", "0394": "0395", "0418": "0419", "0422": "0423", "0456": "0457", "0656": "0657", "0657": "0658",
+  "0686": "0687", "0728": "0729", "0729": "0730", "0747": "0748", "0767": "0768", "0833": "0834", "0088": "0089", "0361": "0362", "0602": "0603", "0603": "0604", "0704": "0705", "0712": "0713"
+};
+var nextEvolve = 40, evoNews = null, EVO = 3.4;
+function evolving(t) {
+  var busy = fish.some(function (f) { return f.evo; });
+  if (!busy && t > nextEvolve) {
+    var f = find(function (f) {
+      var to = EVOLVES[f.id];
+      return to && DATA.sheets[to] && DATA.meters[to] && !f.perch && !f.hooked && !f.hidden && !f.zap && f.x > 90 && f.x < W - 90;
+    });
+    if (f) { f.busy = true; f.pose = null; f.evo = {t0: t, to: EVOLVES[f.id], from: f.id}; sheet(f.evo.to); nextEvolve = t + 90 + Math.random() * 120; }
+    else nextEvolve = t + 5;
+  }
+  fish.forEach(function (f) {
+    var e = f.evo; if (!e) return;
+    f.busy = true;
+    var s = sheets[e.to];
+    if (t - e.t0 > EVO && !e.done && s && s.side) {
+      e.done = true; f.id = e.to; flashes.push({f: f, age: 0});
+      var name = function (id) { return FISHDATA.names[id] || "It"; };
+      evoNews = {f: f, t0: t, text: name(e.from) + " evolved into " + name(e.to) + "!"};
+    }
+    if (t - e.t0 > EVO + 2.2 || fish.indexOf(f) < 0) { f.evo = null; f.busy = false; }
+  });
+}
+// How white an evolving Pokémon is drawn: it pulses faster and faster, then fades back in as the new one.
+function glow(f, t) {
+  var a = t - f.evo.t0;
+  if (f.evo.done) return Math.max(0, 1 - (a - EVO) / 1.2);
+  var q = Math.min(1, a / EVO);
+  return Math.min(1, q * .8 + .35 * (.5 + .5 * Math.sin(a * a * 2.6)));
+}
+function drawNews(t) {
+  if (!evoNews) return;
+  var a = t - evoNews.t0, f = evoNews.f;
+  if (a > 4 || fish.indexOf(f) < 0) { evoNews = null; return; }
+  g.save(); g.globalAlpha = Math.min(1, a / .3, (4 - a) / .6);
+  g.font = "bold 10px ui-monospace, Menlo, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+  var w = Math.ceil(g.measureText(evoNews.text).width) + 16, x = Math.round(Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, f.x))), y = Math.round(Math.max(14, (f.box ? f.box.y : f.y) - 22));
+  g.fillStyle = "#13213a"; g.fillRect(x - w / 2, y - 10, w, 20);
+  g.fillStyle = "#f4f7ef"; g.fillRect(x - w / 2 + 2, y - 8, w - 4, 16);
+  g.fillStyle = "#13213a"; g.fillText(evoNews.text, x, y);
+  sparkle(x, y, w + 24, 40, t, 3);
+  g.restore();
+}
+var last = 0, drawn = 0, fps = 30;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if ((stopped && drawn > 40) || now - last < 1000 / fps - 2) return;
+  drawn++;
+  var t = now / 1000, dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (!fish.length) fill();
+  g.setTransform(S, 0, 0, S, 0, 0);
+  g.imageSmoothingEnabled = false;
+  scenery(t);
+  sandcastle(t);
+  Items.update(t, dt);
+  live(t, dt);
+  foodStep(t, dt);
+  if (window.Fishing) Fishing.update(t, dt);
+  transform(t, dt);
+  perching(t, dt);
+  evolving(t);
+  tricks(t, dt);
+  if (spark && (t > spark.until || spark.x > W + 95)) spark = null;
+  if (water === "xmas" || water === "wreck" || land()) bubbles = [];
+  else if (Math.random() < (music ? .5 : .12) * 24 / fps) bubbles.push({x: Math.random() * W, y: H, r: 1 + Math.random() * 2, v: 14 + Math.random() * 18});
+  bubbles = bubbles.filter(function (b) { b.y -= b.v * dt; return b.y > -5; });
+  bubbles.forEach(function (b) { orb(b.x + Math.sin(b.y / 14) * 2, b.y, b.r * 1.7, "rgba(190,230,255,.35)", "rgba(230,248,255,.75)"); });
+  function drawFish(f) {
+    if (f.zap) f.x += f.v * dt;
+    else if (!f.school && f !== visit && !f.hooked && !f.perch && !f.evo && !f.trick) {
+      var pace = steer(f, t, dt) * depth(f, t, dt); if (posing(f, t)) { pace = 0; if (f.pose) f.face = f.pose.face; } f.x += f.v * dt * pace;
+      if ((f.v > 0 && f.x > W + 95) || (f.v < 0 && f.x < -95)) { f.busy = false; if (f.mine) { var sh = f.shiny; spawn(f, true); f.shiny = sh; } else { f.id = null; f.id = pick(f.walks); spawn(f, true); } }
+    }
+    var s = f.shiny && sheet(shinyId(f.id));
+    if (!s || !s.side) s = sheet(f.id);
+    if (!s || !s.side || f.hidden) return;
+    var row = f.face !== undefined && s.rows >= 8 ? f.face : f.v < 0 ? 6 : 2, b = s.body[row], k = span(f.id) * (f === visit ? 1.9 : (.78 + f.z * .42) * (f.school ? .72 * (f.loose ? f.loose.size : 1) : 1)) / s.side; k = Math.max(1, Math.round(k * S * 4) / 4) / S;   /* quarter steps: whole ones make swimmers pop in size */ var w = b.w * k, h = b.h * k;
+    var y = f.walks ? f.y - h : f.y - h / 2 + (f.perch && f.perch.sit ? 0 : Math.sin(t + f.ph) * 4);
+    var sy0 = f.walks ? f.y : H * .8 + f.z * H * .17, sry = Math.max(P, w * .08);
+    g.fillStyle = land() ? "rgba(3,18,30,.14)" : "rgba(3,18,30,.28)";
+    for (var sj = -sry; sj <= sry; sj += P) for (var si = -w * .35; si <= w * .35; si += P) {
+      var se = si * si / (w * w * .1225) + sj * sj / (sry * sry);
+      if (se <= 1 && dith(si / P | 0, sj / P | 0) > se - .35) cell(f.x + si, sy0 + sj);
+    }
+    f.box = {x: f.x - w / 2, y: y, w: w, h: h};
+    var hit = act && act.kind === "battle" && (f === act.a || f === act.b) ? lunge(f, t - act.t0) : null;
+    emote(f, t, y);
+    if (hit && hit.hide) return;
+    var fr = f.perch && f.perch.sit ? 0 : Math.floor(t * 6 + f.ph) % s.n;
+    if (posing(f, t)) {   /* same pixel scale as the walk, so nobody changes size when they stop */
+      var si2 = sheet("I" + (f.shiny && s === sheets[shinyId(f.id)] ? shinyId(f.id) : f.id));
+      if (si2 && si2.side) {
+        var ir = si2.rows >= 8 ? row : 2, ib = si2.body[ir];
+        s = si2; b = ib; row = ir; w = b.w * k; h = b.h * k; y = f.y - h; fr = Math.floor(t * 3 + f.ph) % s.n;
+      }
+    }
+    if (f.trick) {
+      var st = sheets["A" + f.trick.id];
+      if (st && st.side) { row = f.trick.roll ? row : 0; s = st; b = s.body[row]; w = b.w * k; h = b.h * k; y = f.y - h; fr = trickFrame(f, t, s.n); f.box = {x: f.x - w / 2, y: y, w: w, h: h}; }
+    }
+    var pic = shaded(s, b, fr * s.fw + b.x, row * s.fh + b.y, f.z);
+    if (f.evo) { sg.fillStyle = "rgba(255,255,255," + glow(f, t).toFixed(2) + ")"; sg.fillRect(0, 0, b.w, b.h); }
+    g.drawImage(pic, 0, 0, b.w, b.h, Math.round((f.x + (hit ? hit.dx : 0) - w / 2) * S) / S, Math.round(y * S) / S, w, h);
+    if (water === "xmas" && f.hat && !f.school && f !== visit && !f.zap) {
+      var hd = s.head[row][fr];
+      hat(f.x + (hit ? hit.dx : 0) - w / 2 + hd.x * k, y + hd.y * k, hd.w, k, row >= 5, f.z);
+    }
+    if (f.id[0] === "9" || (f.shiny && s === sheets[shinyId(f.id)])) sparkle(f.x, y + h / 2, w, h, t, f.ph);
+  }
+  // On the sand, whoever stands further down the screen is in front, plants included.
+  if (walkBand()) { var path = walkBand(); fish.forEach(function (f) { if (f.walks) f.y = Math.max(path[0], Math.min(path[1], f.y)); }); }
+  var deep = function (f) { return wreck() && !f.walks && f !== visit && !f.hooked && !f.busy && f.z < .35; };
+  fish.filter(deep).sort(function (a, b) { return a.z - b.z; }).forEach(drawFish);   /* far swimmers go behind the ship */
+  props.concat(fish.filter(function (f) { return f.walks; }).map(function (f) { return {y: f.y, draw: function () { drawFish(f); }}; }))
+    .sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.draw(); });
+  light(t);
+  fish.filter(function (f) { return !f.walks && !deep(f); }).concat(schools, wishiParts(t), visit ? [visit] : [], spark ? [spark] : [])
+    .sort(function (a, b) { return a.z - b.z; }).forEach(drawFish);
+  drawMove(t);
+  drawFood();
+  Items.draw(t);
+  drawFlashes();
+  drawNews(t);
+  nameTag();
+  if (water === "xmas") xmasSky(t);
+  if (showClock) { g.globalAlpha = .8; clock(); g.globalAlpha = 1; }
+  if (window.Fishing) Fishing.draw(t);
+}
+requestAnimationFrame(frame);
+</script>
+<script src="fishing.js"></script>
