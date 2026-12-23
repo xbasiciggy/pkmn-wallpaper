@@ -127,8 +127,9 @@ function route() { return water === "route"; }
 function lav() { return water === "lavender"; }
 function vil() { return water === "village"; }
 // Scenes on dry ground: no bubbles or fishing, and walkers pose and battle on the floor.
-function land() { return route() || lav() || vil(); }
-function landSet() { return lav() ? LAV : vil() ? VIL : ROUTE; }
+function fest() { return !!window.Stages && Stages.has(water); }
+function land() { return route() || lav() || vil() || fest(); }
+function landSet() { return fest() ? Stages.cur() : lav() ? LAV : vil() ? VIL : ROUTE; }
 // How long a Pokémon's longest side is drawn. Route has people to compare against, so big ones get to be properly big.
 function span(id) { var m = DATA.meters[id]; return land() ? 29 * Math.pow(m, .62) : 26 * Math.sqrt(m); }
 function pick(walks) {
@@ -161,7 +162,7 @@ function spawn(f, entering) {
 var schools = [], visit = null, nextVisit = 50, act = null, nextAct = 12, visits = 0;
 function makeSchools() {
   schools = [];
-  var kinds = vil() ? ["0582"] : lav() ? ["0041"] : route() ? [Math.random() < .5 ? "0742" : "0396"] : water === "deep" ? ["0170", "0885"] : dark() ? ["0170", "0223"] : ["0370", "0456"];
+  var kinds = fest() ? [Stages.cur().school] : vil() ? ["0582"] : lav() ? ["0041"] : route() ? [Math.random() < .5 ? "0742" : "0396"] : water === "deep" ? ["0170", "0885"] : dark() ? ["0170", "0223"] : ["0370", "0456"];
   kinds.forEach(function (id, n) {
     var lead = {x: W * (.25 + n * .5), y: H * (.35 + n * .2), tx: W * Math.random(), ty: H * .4, v: 1};
     for (var k = 0; k < 7; k++) schools.push({id: id, lead: lead, k: k, school: true, z: .45 + Math.random() * .3, x: lead.x, y: lead.y, vx: 0, vy: 0, v: 1, ph: Math.random() * 6,
@@ -214,6 +215,8 @@ var TYPE_MOVES = {
   H: ["Shadow Ball", "Night Shade", "Hex", "Lick"], X: ["Dragon Breath", "Dragon Pulse"], A: ["Dark Pulse", "Snarl"],
   S: ["Flash Cannon", "Mirror Shot"], Q: ["Fairy Wind", "Dazzling Gleam"]
 };
+if (window.FIRE) Object.assign(TYPES, FIRE.types);
+if (window.ROCK) Object.assign(TYPES, ROCK.types);
 function movesFor(a, b) {
   var out = [];
   for (var i = 0; i < ROUNDS; i++) {
@@ -341,15 +344,15 @@ function lunge(f, e) {
 function scene(t) {
   var kind = ["chase", "pair", "puzzled", "nap"][acts++ % 4], a, b;
   if (kind === "chase") {
-    a = cast(false, vil() ? "0615" : lav() ? "0041" : route() ? "0021" : "0319"); if (!a) return; a.busy = true;
+    a = cast(false, fest() ? Stages.cur().school : vil() ? "0615" : lav() ? "0041" : route() ? "0021" : "0319"); if (!a) return; a.busy = true;
     b = find(function (f) { return !f.walks && DATA.meters[f.id] < 1.3; }); if (!b) { a.busy = false; return; }
     b.busy = true; b.x = a.x + (a.v > 0 ? 130 : -130); b.y = a.y; b.v = Math.abs(b.v) * Math.sign(a.v);
   } else if (kind === "pair") {
-    a = cast(false, vil() ? "0582" : lav() ? "0092" : route() ? "0012" : "0370"); if (!a) return; a.busy = true;
-    b = cast(false, vil() ? "0582" : lav() ? "0092" : route() ? "0012" : "0370"); if (!b) { a.busy = false; return; }
+    a = cast(false, fest() ? Stages.cur().school : vil() ? "0582" : lav() ? "0092" : route() ? "0012" : "0370"); if (!a) return; a.busy = true;
+    b = cast(false, fest() ? Stages.cur().school : vil() ? "0582" : lav() ? "0092" : route() ? "0012" : "0370"); if (!b) { a.busy = false; return; }
     b.busy = true; b.z = a.z; b.v = a.v = Math.sign(a.v) * 16; b.x = a.x - Math.sign(a.v) * 34; b.y = a.y;
   } else {
-    a = cast(true, kind === "nap" ? (vil() ? "0363" : lav() ? "0971" : route() ? "0285" : "0079") : (vil() ? "0613" : lav() ? "0104" : route() ? "0043" : "0054")); if (!a) return; a.busy = true;
+    a = cast(true, fest() ? Stages.cur()[kind] : kind === "nap" ? (vil() ? "0363" : lav() ? "0971" : route() ? "0285" : "0079") : (vil() ? "0613" : lav() ? "0104" : route() ? "0043" : "0054")); if (!a) return; a.busy = true;
   }
   act = {kind: kind, a: a, b: b, until: t + 9};
 }
@@ -696,7 +699,7 @@ function shaded(s, b, sx, sy, z) {
   var gr = sg.createLinearGradient(0, 0, 0, b.h);
   gr.addColorStop(0, "rgba(235,255,255,.22)"); gr.addColorStop(.45, "rgba(235,255,255,0)"); gr.addColorStop(1, "rgba(4,24,52,.34)");
   sg.fillStyle = gr; sg.fillRect(0, 0, b.w, b.h);
-  sg.fillStyle = (dark() ? "rgba(12,30,66," : vil() ? "rgba(176,196,232," : lav() ? "rgba(120,92,184," : route() ? "rgba(200,232,246," : "rgba(72,150,196,") + ((1 - z) * (dark() ? .5 : land() ? .2 : .38)) + ")"; sg.fillRect(0, 0, b.w, b.h);
+  sg.fillStyle = (dark() ? "rgba(12,30,66," : fest() ? Stages.cur().shade : vil() ? "rgba(176,196,232," : lav() ? "rgba(120,92,184," : route() ? "rgba(200,232,246," : "rgba(72,150,196,") + ((1 - z) * (dark() ? .5 : land() ? .2 : .38)) + ")"; sg.fillRect(0, 0, b.w, b.h);
   return shade;
 }
 var props = [];
@@ -861,8 +864,9 @@ var villageTrainers = [
   {who: "cynthia", pals: ["0459", "0471", "0216"], next: 210, dir: 1}
 ].map(trainerOf);
 function trainerOf(c) { c.img = new Image(); c.img.src = (ROUTE.trainers[c.who] || LAV.trainers[c.who]); c.x = null; c.first = c.next; return c; }
-var trainers = routeTrainers;
-function trailY(x) { if (vil()) { var pb = villagePath(); return (pb[0] + pb[1]) / 2 + 4; } return H * (.885 + .035 * Math.sin(x / 150 + 1)) + 4; }
+var trainers = routeTrainers, festTrainers = {};
+function stageTrainers(w) { return festTrainers[w] || (festTrainers[w] = Stages.cur().trainers.map(function (c) { return trainerOf({who: c[0], pals: c[1], next: c[2], dir: c[2] % 2 || c[2] > 40 ? -1 : 1}); })); }
+function trailY(x) { if (fest()) { var fp = Stages.path(); return (fp[0] + fp[1]) / 2 + 4; } if (vil()) { var pb = villagePath(); return (pb[0] + pb[1]) / 2 + 4; } return H * (.885 + .035 * Math.sin(x / 150 + 1)) + 4; }
 // Now and then two trainers meet on the trail, stop, and send their Pokémon out to battle.
 var duel = null, nextDuel = 75;
 function pickPal(c) { return c.pals[Math.floor(Math.random() * c.pals.length)]; }
@@ -899,7 +903,7 @@ function dueling(t) {
 function strollers(t, dt) {
   if (strollers.scene !== water) {
     strollers.scene = water; duel = null; nextDuel = t + 75;
-    trainers = lav() ? lavTrainers : vil() ? villageTrainers : routeTrainers;
+    trainers = fest() ? stageTrainers(water) : lav() ? lavTrainers : vil() ? villageTrainers : routeTrainers;
     trainers.forEach(function (c) { c.x = null; c.duel = c.out = c.still = false; c.next = t + c.first; });
   }
   dueling(t);
@@ -944,7 +948,7 @@ function scenery(t) {
     props.push({y: base, draw: function () { g.drawImage(i, fr * i.width / 8, 0, i.width / 8, i.height, Math.round(x + (full - w) / 2), base - h, w, h); }});
   }
   var key = water + Math.ceil(W) + "x" + Math.ceil(H);
-  if (key !== backKey) { backdrop = (lav() ? lavPaint : vil() ? villagePaint : wreck() ? wreckPaint : paint)(Math.ceil(W), Math.ceil(H)); backKey = key; }
+  if (key !== backKey) { backdrop = (fest() ? Stages.paint : lav() ? lavPaint : vil() ? villagePaint : wreck() ? wreckPaint : paint)(Math.ceil(W), Math.ceil(H)); backKey = key; }
   g.drawImage(backdrop, 0, 0, backdrop.width / (backdrop.hd || 1), backdrop.height / (backdrop.hd || 1));
   if (route()) {
     routeSky(t);
@@ -967,6 +971,7 @@ function scenery(t) {
     return;
   }
   if (wreck()) { wreckScenery(t); return; }
+  if (fest()) { Stages.scenery(t); strollers(t, Math.min(.1, t - (strollers.t || t))); strollers.t = t; return; }
   if (vil()) { villageScenery(t); strollers(t, Math.min(.1, t - (strollers.t || t))); strollers.t = t; return; }
   if (lav()) { lavScenery(t); strollers(t, Math.min(.1, t - (strollers.t || t))); strollers.t = t; return; }
   var xmas = water === "xmas";
@@ -990,6 +995,21 @@ function scenery(t) {
 
 // The pixel clock from the Watch face. Lavender Town gets a purple copy, recolored by hand since WebKit has no canvas filters.
 var purpled = {};
+// Magma Valley's copy: orange faces shading into a deep red outline.
+var embered = {};
+function ember(name) {
+  if (embered[name]) return embered[name];
+  var i = art[name]; if (!i.width) return i;
+  var cv = document.createElement("canvas"); cv.width = i.width; cv.height = i.height;
+  var x = cv.getContext("2d"); x.drawImage(i, 0, 0);
+  var im = x.getImageData(0, 0, i.width, i.height), d = im.data;
+  for (var k = 0; k < d.length; k += 4) {
+    var l = (d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11) / 255;
+    d[k] = Math.min(255, 70 + l * 215); d[k + 1] = Math.max(0, l * l * 185 - 8); d[k + 2] = Math.max(0, l * 45 - 12);
+  }
+  x.putImageData(im, 0, 0);
+  return (embered[name] = cv);
+}
 function purple(name) {
   if (purpled[name]) return purpled[name];
   var i = art[name], cv = document.createElement("canvas"); cv.width = i.width; cv.height = i.height;
@@ -1004,6 +1024,7 @@ function purple(name) {
 function clock() {
   var dig = art["clock-digits"], let_ = art["clock-date"]; if (!dig.width || !let_.width) return;
   if (lav()) { dig = purple("clock-digits"); let_ = purple("clock-date"); }
+  if (water === "magma") { dig = ember("clock-digits"); let_ = ember("clock-date"); }
   var d = new Date(), time = (d.getHours() % 12 || 12) + ":" + ("0" + d.getMinutes()).slice(-2), u = 4;
   var step = function (ch) { return (ch === ":" ? 7.5 : 14) * u; };
   var x = (W - time.split("").reduce(function (a, ch) { return a + step(ch); }, u)) / 2;
@@ -1174,10 +1195,13 @@ function frame(now) {
   drawNews(t);
   nameTag();
   if (water === "xmas") xmasSky(t);
-  if (showClock) { g.globalAlpha = .8; clock(); g.globalAlpha = 1; }
+  if (showClock) { g.save(); if (window.Stages) g.translate(Math.round(W * Stages.clockShift()), 0); g.globalAlpha = .8; clock(); g.restore(); }
   if (window.Fishing) Fishing.draw(t);
 }
 requestAnimationFrame(frame);
 </script>
 <script src="fishing.js"></script>
 <script src="riders.js"></script>
+<script src="fire-data.js"></script>
+<script src="rock-data.js"></script>
+<script src="stages.js"></script>

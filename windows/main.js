@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, Tray, nativeImage, screen, powerMonitor } = re
 const fs = require('fs');
 const path = require('path');
 
-const WATERS = [['reef', 'Reef'], ['deep', 'Deep sea'], ['lagoon', 'Sunset lagoon'], ['kelp', 'Kelp forest'], ['arctic', 'Arctic'], ['volcano', 'Volcano'], ['xmas', 'Christmas'], ['village', 'Christmas village'], ['wreck', 'Shipwreck'], ['route', 'Route'], ['lavender', 'Lavender Town']];
+const WATERS = [['reef', 'Reef'], ['deep', 'Deep sea'], ['lagoon', 'Sunset lagoon'], ['kelp', 'Kelp forest'], ['arctic', 'Arctic'], ['volcano', 'Volcano'], ['xmas', 'Christmas'], ['village', 'Christmas village'], ['magma', 'Magma Valley'], ['newyear', "Times Square"], ['wreck', 'Shipwreck'], ['route', 'Route'], ['lavender', 'Lavender Town']];
 const DEFAULTS = { water: 'reef', clock: true, count: 30, fps: 60, react: true, batteryPause: true, paused: false };
 const file = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...DEFAULTS };

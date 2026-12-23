@@ -17,6 +17,7 @@ function wreckPaint(w, h) {
 }
 // Where feet (and dropped items) may go: the open sand, or the cobblestones in the village. null means anywhere on the floor.
 function walkBand() {
+  if (fest()) return Stages.path();
   if (vil()) return villagePath();
   if (wreck()) { var m = wreckMap(); return [m.y + 350 * m.s, m.y + 466 * m.s]; }
   return null;

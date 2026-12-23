@@ -7,3 +7,5 @@ lavender-data.js
 route-data.js
 tricks.js
 village-data.js
+fire-data.js
+rock-data.js

@@ -23,7 +23,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScript
     var wasOnBattery = false
     var soundOn = false
     var ticks = 0
-    let waters = [("reef", "Reef"), ("deep", "Deep sea"), ("lagoon", "Sunset lagoon"), ("kelp", "Kelp forest"), ("arctic", "Arctic"), ("volcano", "Volcano"), ("xmas", "Christmas"), ("village", "Christmas village"), ("wreck", "Shipwreck"), ("route", "Route"), ("lavender", "Lavender Town")]
+    let waters = [("reef", "Reef"), ("deep", "Deep sea"), ("lagoon", "Sunset lagoon"), ("kelp", "Kelp forest"), ("arctic", "Arctic"), ("volcano", "Volcano"), ("xmas", "Christmas"), ("village", "Christmas village"), ("magma", "Magma Valley"), ("newyear", "Times Square"), ("wreck", "Shipwreck"), ("route", "Route"), ("lavender", "Lavender Town")]
 
     func applicationDidFinishLaunching(_ note: Notification) {
         defaults.register(defaults: ["water": "reef", "clock": true, "count": 30, "batteryPause": true, "windowPause": true, "react": true, "feed": true, "fps": 60])
@@ -224,7 +224,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScript
             i.target = self; i.state = on ? .on : .off; i.representedObject = value
             m.addItem(i)
         }
-        if fishing != nil || !["route", "lavender", "village"].contains(defaults.string(forKey: "water")) {
+        if fishing != nil || !["route", "lavender", "village", "magma", "newyear"].contains(defaults.string(forKey: "water")) {
             add(fishing == nil ? "Go fishing" : "Stop fishing", #selector(toggleFishing), on: false)
             m.addItem(.separator())
         }

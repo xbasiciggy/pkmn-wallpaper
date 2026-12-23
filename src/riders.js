@@ -2,8 +2,8 @@
 window.Riders = (function () {
   // seat: where the rider sits on the mount, as a fraction of its body: [towards the head, down from the top]
   var SEATS = {"0131": [-.08, .55], "0350": [-.05, .55], "0226": [0, .42], "0130": [-.05, .5], "0319": [-.05, .25], "0149": [-.2, .42],
-               "0473": [-.05, .2], "0221": [-.05, .22], "0234": [-.28, .55], "0217": [-.1, .38], "0229": [-.1, .42]};
-  var SIZE = {"0131": 104, "0350": 112, "0226": 112, "0130": 134, "0319": 96, "0149": 108, "0473": 108, "0221": 84, "0234": 88, "0217": 88, "0229": 88};
+               "0473": [-.05, .2], "0221": [-.05, .22], "0234": [-.28, .55], "0217": [-.1, .38], "0229": [-.1, .42], "0059": [-.15, .4], "0078": [-.15, .48], "0112": [-.12, .3]};
+  var SIZE = {"0131": 104, "0350": 112, "0226": 112, "0130": 134, "0319": 96, "0149": 108, "0473": 108, "0221": 84, "0234": 88, "0217": 88, "0229": 88, "0059": 100, "0078": 100, "0112": 96};
   var SEA = [["misty", "0131"], ["steven", "0226"], ["red", "0130"], ["cynthia", "0350"], ["blue", "0319"], ["silver", "0149"]];
   var LAND = {village: [["red", "0473"], ["misty", "0221"], ["cynthia", "0234"]], route: [["blue", "0234"], ["silver", "0221"], ["steven", "0473"]],
               lavender: [["sabrina", "0229"], ["agatha", "0229"]]};
@@ -26,7 +26,7 @@ window.Riders = (function () {
   }
   function update(t) {
     if (scene !== water) { scene = water; ride = null; next = t + 6; }
-    var list = land() ? LAND[water] : SEA;
+    var list = fest() ? Stages.cur().riders : land() ? LAND[water] : SEA;
     if (!ride) {
       if (t < next || !list) return;
       var pair = list[turn % list.length]; turn++; dir = -dir;
